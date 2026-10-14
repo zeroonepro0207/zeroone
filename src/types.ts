@@ -1,5 +1,8 @@
 export interface SiteSettings {
   site_name: string;
+  company_name?: string;
+  representative?: string;
+  business_number?: string;
   hero_title: string;
   hero_subtitle: string;
   hero_video_url?: string;

@@ -1300,10 +1300,10 @@ const Footer = ({
             >
               CONTACT
             </h4>
-            <ul className="space-y-4 text-sm text-white/40">
-              <li>{settings.contact_email}</li>
-              <li>{settings.contact_phone}</li>
-              <li>{settings.contact_address}</li>
+            <ul className="space-y-3 text-sm text-white/50">
+              <li>상호명 : {settings.company_name || '제로원프로덕션'}</li>
+              <li>대표자 : {settings.representative || '유한슬'}</li>
+              <li>사업자번호 : {settings.business_number || '574-78-00188'}</li>
             </ul>
           </div>
         </div>
@@ -1509,12 +1509,42 @@ const AdminDashboard = ({
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:border-[#0A5C36] outline-none transition-all"
                     />
                   </div>
-                  <div className="md:col-span-2 space-y-4">
+                  <div className="space-y-4">
                     <label className="block text-sm font-bold text-white/50 uppercase tracking-widest">문의 주소</label>
                     <input 
                       type="text" 
                       value={localSettings.contact_address}
                       onChange={e => handleChange({ contact_address: e.target.value })}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:border-[#0A5C36] outline-none transition-all"
+                    />
+                  </div>
+                  <div className="space-y-4">
+                    <label className="block text-sm font-bold text-white/50 uppercase tracking-widest">상호명</label>
+                    <input 
+                      type="text" 
+                      value={localSettings.company_name ?? '제로원프로덕션'}
+                      onChange={e => handleChange({ company_name: e.target.value })}
+                      placeholder="제로원프로덕션"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:border-[#0A5C36] outline-none transition-all"
+                    />
+                  </div>
+                  <div className="space-y-4">
+                    <label className="block text-sm font-bold text-white/50 uppercase tracking-widest">대표자</label>
+                    <input 
+                      type="text" 
+                      value={localSettings.representative ?? '유한슬'}
+                      onChange={e => handleChange({ representative: e.target.value })}
+                      placeholder="유한슬"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:border-[#0A5C36] outline-none transition-all"
+                    />
+                  </div>
+                  <div className="space-y-4">
+                    <label className="block text-sm font-bold text-white/50 uppercase tracking-widest">사업자번호</label>
+                    <input 
+                      type="text" 
+                      value={localSettings.business_number ?? '574-78-00188'}
+                      onChange={e => handleChange({ business_number: e.target.value })}
+                      placeholder="574-78-00188"
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:border-[#0A5C36] outline-none transition-all"
                     />
                   </div>
@@ -1789,6 +1819,9 @@ export default function App() {
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
   const [settings, setSettings] = useState<SiteSettings>({
     site_name: "제로원프로덕션",
+    company_name: "제로원프로덕션",
+    representative: "유한슬",
+    business_number: "574-78-00188",
     hero_title: "세상을 바꾸는 단 하나의 영상\n제로원프로덕션",
     hero_subtitle: "최고의 퀄리티로 당신의 브랜드 가치를 높여드립니다.",
     hero_video_url: "/hero-video.mp4",
