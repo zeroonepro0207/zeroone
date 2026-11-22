@@ -719,14 +719,14 @@ const PRICING_PLANS: PricingPlanData[] = [
   {
     id: 'plan-a',
     name: '플랜A',
-    price: '월 250만 원',
-    vatInfo: '(VAT 별도 / 부가세 포함 275만 원)',
+    price: '월 150만 원',
+    vatInfo: '(VAT 별도 / 부가세 포함 165만 원)',
     isPopular: false,
     ctaText: '스타터 상담하기',
     tableRows: [
-      { category: '기획', spec: '병원 전달 원고 기반 가이드' },
-      { category: '촬영', spec: '월 1회 (집중 촬영)' },
-      { category: '편집 - 롱폼', spec: '월 4편 (편당 5분 내외)' },
+      { category: '기획', spec: '미포함', isDimmed: true },
+      { category: '촬영', spec: '월 1회 (3시간 이내)' },
+      { category: '편집 - 롱폼', spec: '월 2편 (7분 내외)' },
       { category: '편집 - 숏폼', spec: '월 4편 (본편 기반 발췌)' },
       { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
       { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '미제공', isDimmed: true },
@@ -768,7 +768,7 @@ const PRICING_PLANS: PricingPlanData[] = [
 ];
 
 const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => void }) => (
-  <section id="pricing" className="py-32 px-6 bg-[#050505] border-t border-white/5 relative">
+  <section id="pricing" className="py-24 sm:py-32 px-4 sm:px-6 bg-[#050505] border-t border-white/5 relative">
     <div className="max-w-7xl mx-auto">
       {/* Section Header */}
       <div className="text-center max-w-3xl mx-auto mb-12 md:mb-14">
@@ -779,19 +779,19 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => 
       </div>
 
       {/* Pricing Cards Grid with Decoy Effect (Plan B Highlight) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-stretch mb-16">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-8 items-stretch mb-16">
         {PRICING_PLANS.map((plan) => (
           <div
             key={plan.id}
-            className={`rounded-3xl p-7 md:p-8 flex flex-col justify-between transition-all duration-300 relative ${
+            className={`rounded-3xl p-5 sm:p-7 md:p-8 flex flex-col justify-between transition-all duration-300 ease-out relative select-none sm:select-auto ${
               plan.isPopular
-                ? 'bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] border-[2.5px] border-[#22c55e] shadow-[0_0_50px_rgba(34,197,94,0.3)] lg:-translate-y-2.5 ring-1 ring-[#22c55e]/30'
-                : 'bg-white/[0.02] border border-white/10 hover:border-white/20 shadow-lg'
+                ? 'pricing-card-popular bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] border-[2.5px] border-[#22c55e] shadow-[0_0_40px_rgba(34,197,94,0.28)] ring-1 ring-[#22c55e]/30'
+                : 'pricing-card-standard bg-white/[0.02] border border-white/10 shadow-lg'
             }`}
           >
             {/* Top-Right Eye-catching BEST Badge for Plan B */}
             {plan.isPopular && plan.badge && (
-              <div className="absolute -top-3.5 right-6 px-4 py-1.5 bg-[#22c55e] text-black text-xs font-black rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] tracking-wider flex items-center gap-1.5 z-20">
+              <div className="absolute -top-3.5 right-5 sm:right-6 px-4 py-1.5 bg-[#22c55e] text-black text-xs font-black rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] tracking-wider flex items-center gap-1.5 z-20 whitespace-nowrap">
                 <Sparkles size={13} className="fill-black text-black" />
                 <span>{plan.badge}</span>
               </div>
@@ -806,18 +806,18 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => 
                       ? 'bg-[#22c55e] shadow-[0_0_12px_#22c55e]' 
                       : 'bg-[#2B6CB0]'
                   }`} />
-                  <h3 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight">{plan.name}</h3>
+                  <h3 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight whitespace-nowrap">{plan.name}</h3>
                 </div>
               </div>
 
               {/* Price: Main simplified price + Subtitle VAT detail */}
               <div className="mb-6 flex flex-col gap-1">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl md:text-4xl font-black text-white tracking-tight">
+                  <span className="text-3xl md:text-4xl font-black text-white tracking-tight whitespace-nowrap">
                     {plan.price}
                   </span>
                 </div>
-                <span className="text-xs sm:text-[13px] font-medium text-white/50">
+                <span className="text-xs sm:text-[13px] font-medium text-white/50 break-keep">
                   {plan.vatInfo}
                 </span>
               </div>
@@ -826,33 +826,33 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => 
               <div className={`overflow-hidden rounded-xl border shadow-inner bg-black/60 mb-6 ${
                 plan.isPopular ? 'border-[#22c55e]/30 shadow-[0_0_20px_rgba(34,197,94,0.1)]' : 'border-white/10'
               }`}>
-                <table className="w-full text-xs md:text-sm border-collapse">
+                <table className="w-full text-[11.5px] sm:text-xs md:text-sm border-collapse">
                   <thead>
                     <tr className={
                       plan.isPopular 
                         ? 'bg-[#0e3b23] text-[#22c55e] text-center font-bold border-b border-[#22c55e]/30' 
                         : 'bg-white/10 text-white/90 text-center font-bold border-b border-white/10'
                     }>
-                      <th className="py-2.5 px-3 border-r border-white/10 w-[38%] text-center font-bold">구분</th>
-                      <th className="py-2.5 px-3 w-[62%] text-center font-bold">상세 스펙</th>
+                      <th className="py-2.5 px-2.5 sm:px-3 border-r border-white/10 w-[36%] sm:w-[38%] text-center font-bold whitespace-nowrap">구분</th>
+                      <th className="py-2.5 px-2.5 sm:px-3 w-[64%] sm:w-[62%] text-center font-bold whitespace-nowrap">상세 스펙</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
                     {plan.tableRows.map((row, rIdx) => (
                       <tr key={rIdx} className="hover:bg-white/[0.02] transition-colors">
                         {/* 구분 컬럼 */}
-                        <td className="py-3 px-3 text-center align-middle font-semibold text-white/90 border-r border-white/10 bg-white/[0.015]">
-                          <div className="text-xs md:text-sm font-semibold text-white/95">{row.category}</div>
+                        <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center align-middle font-semibold text-white/90 border-r border-white/10 bg-white/[0.015] break-keep">
+                          <div className="text-[11.5px] sm:text-xs md:text-sm font-semibold text-white/95 whitespace-nowrap">{row.category}</div>
                           {row.categoryDetail && (
-                            <div className="text-[10.5px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight">
+                            <div className="text-[10px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
                               {row.categoryDetail}
                             </div>
                           )}
                         </td>
                         {/* 상세 스펙 컬럼 */}
-                        <td className="py-3 px-3 text-center align-middle">
+                        <td className="py-2.5 sm:py-3 px-2.5 sm:px-3 text-center align-middle break-keep">
                           <span
-                            className={`text-xs md:text-sm leading-snug font-medium ${
+                            className={`text-[11.5px] sm:text-xs md:text-sm leading-snug font-medium break-keep ${
                               row.isDimmed
                                 ? 'text-white/30'
                                 : plan.isPopular && row.isHighlight
@@ -875,7 +875,7 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => 
             {/* CTA Button: Plan B highlighted in neon green, Plan A & C dark gray */}
             <button
               onClick={() => onSelectPlan(plan.name)}
-              className={`w-full py-4 rounded-2xl font-bold text-sm md:text-base transition-all flex items-center justify-center gap-2 cursor-pointer mt-2 ${
+              className={`w-full py-3.5 sm:py-4 rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer mt-2 whitespace-nowrap ${
                 plan.isPopular
                   ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.02] active:scale-95'
                   : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
@@ -916,7 +916,7 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
   useEffect(() => {
     if (initialMessage) {
       if (initialMessage.includes('플랜A') || initialMessage.includes('Plan A') || initialMessage.includes('스타터')) {
-        setSelectedPackages(['Plan A (롱폼4, 숏폼4) - 275만 원']);
+        setSelectedPackages(['Plan A (롱폼2, 숏폼4) - 165만 원']);
       } else if (initialMessage.includes('플랜B') || initialMessage.includes('Plan B')) {
         setSelectedPackages(['Plan B (롱폼4, 숏폼8) - 330만 원']);
       } else if (initialMessage.includes('플랜C') || initialMessage.includes('Plan C') || initialMessage.includes('프리미엄')) {
@@ -1037,7 +1037,7 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
               </label>
               <div className="space-y-3 pt-0.5">
                 {[
-                  'Plan A (롱폼4, 숏폼4) - 275만 원',
+                  'Plan A (롱폼2, 숏폼4) - 165만 원',
                   'Plan B (롱폼4, 숏폼8) - 330만 원',
                   'Plan C (롱폼4, 숏폼8, 광고 운영) - 440만 원',
                 ].map((pkg) => {
