@@ -8,6 +8,8 @@ export interface PortfolioItem {
   category?: string;
   is_featured: number;
   is_ticker?: number;
+  order?: number;
+  categoryOrder?: number;
 }
 
 const createSvgThumbnail = (svgContent: string): string => {

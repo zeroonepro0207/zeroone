@@ -25,6 +25,8 @@ export interface Portfolio {
   category: string;
   is_featured: number;
   is_ticker?: number; // 1 = show in flowing marquee ticker, 0 = do not show
+  order?: number; // Display order for main 9 grid (1-based)
+  categoryOrder?: number; // Display order within each category tab (1-based)
   created_at: any;
 }
 

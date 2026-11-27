@@ -10,7 +10,10 @@
         "thumbnail": { "type": "string" },
         "video_url": { "type": "string" },
         "category": { "type": "string" },
-        "is_featured": { "type": "boolean" },
+        "is_featured": { "type": "number" },
+        "is_ticker": { "type": "number" },
+        "order": { "type": "number" },
+        "categoryOrder": { "type": "number" },
         "created_at": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "thumbnail"]

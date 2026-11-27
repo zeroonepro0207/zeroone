@@ -29,7 +29,9 @@ import {
   ArrowRight,
   Check,
   RefreshCw,
-  MessageCircle
+  MessageCircle,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 import { SiteSettings, Portfolio, Post } from './types';
 import { db, auth, signInWithGoogle, logout } from './firebase';
@@ -46,7 +48,8 @@ import {
   query, 
   orderBy,
   serverTimestamp,
-  Timestamp
+  Timestamp,
+  writeBatch
 } from 'firebase/firestore';
 import { onAuthStateChanged, User } from 'firebase/auth';
 
@@ -497,16 +500,37 @@ const fetchYoutubeTitle = async (url: string): Promise<string | null> => {
   }
 };
 
+const sortPortfoliosByOrder = <T extends { is_featured?: number; order?: number }>(items: T[]): T[] => {
+  return [...items].sort((a, b) => {
+    const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
+    if (featDiff !== 0) return featDiff;
+    const orderA = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+    const orderB = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    return 0;
+  });
+};
+
+const sortPortfoliosByCategoryOrder = <T extends { categoryOrder?: number }>(items: T[]): T[] => {
+  return [...items].sort((a, b) => {
+    const orderA = typeof a.categoryOrder === 'number' ? a.categoryOrder : Number.MAX_SAFE_INTEGER;
+    const orderB = typeof b.categoryOrder === 'number' ? b.categoryOrder : Number.MAX_SAFE_INTEGER;
+    if (orderA !== orderB) return orderA - orderB;
+    return 0;
+  });
+};
+
 const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], settings: SiteSettings }) => {
   // Use ONLY portfolios registered by the user in the admin dashboard (Firestore).
   // Fall back to DEFAULT_PORTFOLIOS only when the database is completely empty.
   const displayPortfolios = portfolios.length > 0 ? portfolios : DEFAULT_PORTFOLIOS;
+  const sortedPortfolios = sortPortfoliosByOrder(displayPortfolios);
 
   const [activeCategory, setActiveCategory] = useState('ALL');
   const [selectedVideo, setSelectedVideo] = useState<{ title: string; video_url: string } | null>(null);
 
   // Extract all categories available from settings and uploaded portfolios
-  const rawCategories = (settings.categories || '시술 정보,트렌드/이슈,원장님 토크,리얼 후기')
+  const rawCategories = (settings.categories ?? '')
     .split(',')
     .map(c => c.trim())
     .filter(Boolean);
@@ -515,17 +539,17 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
   const combinedCategories = Array.from(new Set([...rawCategories, ...portfolioCategories]));
   const categories = ['ALL', ...combinedCategories];
 
-  // Filter items according to activeCategory
+  // ALL tab: featured + order; specific category tab: categoryOrder ascending (fallback to registration order)
   const filteredItems = activeCategory === 'ALL'
-    ? [...displayPortfolios].sort((a, b) => (b.is_featured || 0) - (a.is_featured || 0))
-    : displayPortfolios.filter(p => p.category === activeCategory);
+    ? sortedPortfolios
+    : sortPortfoliosByCategoryOrder(displayPortfolios.filter(p => p.category === activeCategory));
 
   // 9 main video cards for the 3x3 grid
   const gridItems = filteredItems.slice(0, 9);
 
   // Flowing ticker items: ONLY from the user's admin portfolios
-  const userTickerPortfolios = displayPortfolios.filter(p => p.is_ticker === 1 || p.is_ticker === (true as any));
-  const rawTickerItems = userTickerPortfolios.length > 0 ? userTickerPortfolios : displayPortfolios;
+  const userTickerPortfolios = sortedPortfolios.filter(p => p.is_ticker === 1 || p.is_ticker === (true as any));
+  const rawTickerItems = userTickerPortfolios.length > 0 ? userTickerPortfolios : sortedPortfolios;
 
   // Duplicate items cleanly for a seamless infinite marquee loop without any third-party/temporary videos
   const tickerItems = rawTickerItems.length > 0
@@ -1422,6 +1446,292 @@ const getYoutubeThumbnail = (url: string) => {
   return '';
 };
 
+interface AdminPortfolioCardProps {
+  item: Portfolio;
+  displayRank: number;
+  totalInList: number;
+  isMainGridItem: boolean;
+  orderMode?: 'main' | 'category' | 'general';
+  categoriesList: string[];
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onSetRank: (newRank: number) => void;
+  onUpdatePortfolio: (id: string, updates: Partial<Portfolio>) => void;
+  onLinkChange: (id: string, url: string) => void;
+  onToggleFeatured: (item: Portfolio) => void;
+  onDeletePortfolio: (id: string) => void;
+}
+
+const AdminPortfolioCard: React.FC<AdminPortfolioCardProps> = ({
+  item,
+  displayRank,
+  totalInList,
+  isMainGridItem,
+  orderMode = isMainGridItem ? 'main' : 'general',
+  categoriesList,
+  onMoveUp,
+  onMoveDown,
+  onSetRank,
+  onUpdatePortfolio,
+  onLinkChange,
+  onToggleFeatured,
+  onDeletePortfolio,
+}) => {
+  const [orderDraft, setOrderDraft] = useState(String(displayRank));
+
+  useEffect(() => {
+    setOrderDraft(String(displayRank));
+  }, [displayRank]);
+
+  const commitOrderDraft = () => {
+    const parsed = parseInt(orderDraft, 10);
+    if (!isNaN(parsed) && parsed !== displayRank) {
+      const clamped = Math.max(1, Math.min(totalInList, parsed));
+      onSetRank(clamped);
+    } else {
+      setOrderDraft(String(displayRank));
+    }
+  };
+
+  const isCategoryMode = orderMode === 'category';
+  const isWithinTopNine = (isMainGridItem || isCategoryMode) && displayRank <= 9;
+  const isOverflowFeatured = (isMainGridItem || isCategoryMode) && displayRank > 9;
+  const selectOptions = item.category && !categoriesList.includes(item.category)
+    ? [...categoriesList, item.category]
+    : categoriesList;
+
+  return (
+    <div
+      className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
+        isCategoryMode
+          ? isWithinTopNine
+            ? 'bg-emerald-500/[0.06] border-emerald-500/50'
+            : 'bg-white/[0.04] border-white/15'
+          : isWithinTopNine
+          ? 'bg-[#0A5C36]/[0.08] border-[#0A5C36]/70'
+          : isOverflowFeatured
+          ? 'bg-amber-500/[0.04] border-amber-500/40'
+          : 'bg-white/[0.04] border-white/10'
+      }`}
+    >
+      <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3.5">
+        {/* Left: Rank Badge & Reorder Controls */}
+        <div className="flex md:flex-col items-center justify-between md:justify-center gap-1.5 bg-black/50 border border-white/10 rounded-xl px-3 py-2 md:px-2 md:py-2 md:w-[70px] flex-shrink-0">
+          <div
+            className={`px-2 py-0.5 rounded-md text-xs font-black tracking-tight whitespace-nowrap ${
+              isWithinTopNine
+                ? 'bg-[#22c55e] text-black shadow-[0_0_12px_rgba(34,197,94,0.4)]'
+                : isOverflowFeatured
+                ? 'bg-amber-500 text-black'
+                : 'bg-white/10 text-white/70'
+            }`}
+            title={
+              isCategoryMode
+                ? `카테고리 내 노출 순번 #${displayRank}`
+                : isMainGridItem
+                ? `메인 노출 순번 #${displayRank}`
+                : `목록 순번 #${displayRank}`
+            }
+          >
+            #{displayRank}
+          </div>
+
+          <div className="flex md:flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={onMoveUp}
+              disabled={displayRank <= 1}
+              title="순서 위로"
+              aria-label="위로 이동"
+              className="w-7 h-6 rounded bg-white/5 hover:bg-[#0A5C36] disabled:opacity-25 disabled:hover:bg-white/5 text-white flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronUp size={14} />
+            </button>
+            <input
+              type="number"
+              min={1}
+              max={totalInList}
+              value={orderDraft}
+              onChange={(e) => setOrderDraft(e.target.value)}
+              onBlur={commitOrderDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.currentTarget.blur();
+                }
+              }}
+              title="순번 직접 입력 후 Enter"
+              aria-label="노출 순번 입력"
+              className="w-11 h-6 bg-black/80 border border-white/15 focus:border-[#22c55e] rounded text-center text-xs font-bold text-white outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            />
+            <button
+              type="button"
+              onClick={onMoveDown}
+              disabled={displayRank >= totalInList}
+              title="순서 아래로"
+              aria-label="아래로 이동"
+              className="w-7 h-6 rounded bg-white/5 hover:bg-[#0A5C36] disabled:opacity-25 disabled:hover:bg-white/5 text-white flex items-center justify-center transition-colors cursor-pointer disabled:cursor-not-allowed"
+            >
+              <ChevronDown size={14} />
+            </button>
+          </div>
+        </div>
+
+        {/* Thumbnail Preview */}
+        <div className="w-full md:w-44 aspect-video bg-black rounded-xl overflow-hidden border border-white/10 relative flex-shrink-0">
+          <PortfolioThumbnail
+            videoUrl={item.video_url}
+            thumbnail={item.thumbnail}
+            alt={item.title}
+            className="w-full h-full object-cover object-center"
+          />
+          <div className="absolute top-2 left-2 flex flex-wrap gap-1 z-10">
+            {isCategoryMode ? (
+              <span
+                className={`px-2 py-0.5 text-[10px] font-bold rounded-full shadow ${
+                  displayRank <= 9 ? 'bg-[#22c55e] text-black' : 'bg-amber-500 text-black'
+                }`}
+              >
+                {displayRank <= 9 ? `${item.category} #${displayRank}` : `대기 #${displayRank}`}
+              </span>
+            ) : (
+              item.is_featured === 1 && (
+                <span
+                  className={`px-2 py-0.5 text-[10px] font-bold rounded-full shadow ${
+                    isWithinTopNine ? 'bg-[#0A5C36] text-white' : 'bg-amber-500 text-black'
+                  }`}
+                >
+                  {isWithinTopNine ? `메인 #${displayRank}` : `대기 #${displayRank}`}
+                </span>
+              )
+            )}
+            {(item.is_ticker === 1 || item.is_ticker === (true as any)) && (
+              <span className="px-2 py-0.5 bg-amber-500/90 text-black text-[10px] font-bold rounded-full shadow">
+                롤링
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Form Controls */}
+        <div className="flex-1 min-w-0 space-y-2.5">
+          {/* Top Row: Title + Category + Status Toggles + Delete */}
+          <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
+            <div className="flex-1 min-w-0 flex flex-col sm:flex-row gap-2">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[10px] font-bold text-white/35 uppercase tracking-wider">제목</label>
+                  {item.video_url && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const title = await fetchYoutubeTitle(item.video_url);
+                        if (title) {
+                          onUpdatePortfolio(item.id, { title });
+                        }
+                      }}
+                      className="text-[10px] text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw size={10} /> 실제 유튜브 제목 적용
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  value={item.title}
+                  onChange={(e) => onUpdatePortfolio(item.id, { title: e.target.value })}
+                  className="w-full bg-black/50 border border-white/10 rounded-lg px-3 py-1.5 text-sm focus:border-[#0A5C36] outline-none"
+                />
+              </div>
+
+              <div className="sm:w-36 flex-shrink-0">
+                <label className="text-[10px] font-bold text-white/35 uppercase tracking-wider block mb-1">카테고리</label>
+                <select
+                  value={item.category}
+                  onChange={(e) => onUpdatePortfolio(item.id, { category: e.target.value })}
+                  className="w-full bg-[#141414] border border-white/10 rounded-lg px-2.5 py-1.5 text-sm text-white focus:border-[#0A5C36] outline-none"
+                >
+                  {selectOptions.map((cat) => (
+                    <option key={cat} value={cat} className="bg-[#141414] text-white">
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Action Toggles + Delete */}
+            <div className="flex items-center gap-1.5 xl:pt-4 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onToggleFeatured(item)}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all border whitespace-nowrap cursor-pointer ${
+                  item.is_featured
+                    ? 'bg-[#0A5C36] border-[#0A5C36] text-white shadow-sm'
+                    : 'bg-white/5 border-white/10 text-white/45 hover:border-white/30'
+                }`}
+              >
+                <Check size={12} className={item.is_featured ? 'opacity-100' : 'opacity-30'} />
+                {item.is_featured ? '메인 9개 노출 중' : '메인 9개 노출'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdatePortfolio(item.id, {
+                    is_ticker: item.is_ticker === 1 || item.is_ticker === (true as any) ? 0 : 1,
+                  })
+                }
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold transition-all border whitespace-nowrap cursor-pointer ${
+                  item.is_ticker === 1 || item.is_ticker === (true as any)
+                    ? 'bg-amber-500/20 border-amber-500/80 text-amber-300'
+                    : 'bg-white/5 border-white/10 text-white/45 hover:border-white/30'
+                }`}
+              >
+                <Sparkles size={12} />
+                {item.is_ticker === 1 || item.is_ticker === (true as any) ? '하단 롤링 노출 중' : '하단 롤링 노출'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onDeletePortfolio(item.id)}
+                title="삭제"
+                aria-label="포트폴리오 삭제"
+                className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-all cursor-pointer ml-auto xl:ml-0"
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Bottom Row: YouTube URL + Compact Description */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 focus-within:border-[#0A5C36]">
+              <span className="text-[10px] font-bold text-white/35 uppercase whitespace-nowrap">유튜브</span>
+              <input
+                type="text"
+                value={item.video_url}
+                onChange={(e) => onLinkChange(item.id, e.target.value)}
+                placeholder="https://youtube.com/watch?v=... 또는 /shorts/..."
+                className="flex-1 min-w-0 bg-transparent text-xs text-white focus:outline-none"
+              />
+            </div>
+            <div className="flex items-center gap-2 bg-black/50 border border-white/10 rounded-lg px-2.5 py-1.5 focus-within:border-[#0A5C36]">
+              <span className="text-[10px] font-bold text-white/35 uppercase whitespace-nowrap">설명</span>
+              <input
+                type="text"
+                value={item.description}
+                onChange={(e) => onUpdatePortfolio(item.id, { description: e.target.value })}
+                placeholder="영상 간단 설명 (선택)"
+                className="flex-1 min-w-0 bg-transparent text-xs text-white/85 focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const AdminDashboard = ({ 
   settings, 
   portfolios, 
@@ -1430,6 +1740,7 @@ const AdminDashboard = ({
   onAddPortfolio,
   onDeletePortfolio,
   onUpdatePortfolio,
+  onReorderPortfolios,
   onAddPost,
   onDeletePost
 }: { 
@@ -1440,10 +1751,13 @@ const AdminDashboard = ({
   onAddPortfolio: (p: Partial<Portfolio>) => void,
   onDeletePortfolio: (id: string) => void,
   onUpdatePortfolio: (id: string, p: Partial<Portfolio>) => void,
+  onReorderPortfolios: (updates: { id: string; order?: number; categoryOrder?: number }[]) => void,
   onAddPost: (p: Partial<Post>) => void,
   onDeletePost: (id: string) => void
 }) => {
   const [activeTab, setActiveTab] = useState<'general' | 'portfolio' | 'news'>('general');
+  const [portfolioFilter, setPortfolioFilter] = useState<'all' | 'featured' | 'ticker'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [localSettings, setLocalSettings] = useState(settings);
   const [isEditing, setIsEditing] = useState(false);
 
@@ -1469,6 +1783,82 @@ const AdminDashboard = ({
     const realTitle = await fetchYoutubeTitle(url);
     if (realTitle) {
       onUpdatePortfolio(id, { title: realTitle });
+    }
+  };
+
+  const categoriesList = (settings.categories ?? '')
+    .split(',')
+    .map(c => c.trim())
+    .filter(Boolean);
+
+  useEffect(() => {
+    if (categoryFilter !== 'ALL' && !categoriesList.includes(categoryFilter)) {
+      setCategoryFilter('ALL');
+    }
+  }, [settings.categories, categoryFilter]);
+
+  const sortGroupByOrder = (list: Portfolio[]) =>
+    [...list].sort((a, b) => {
+      const oa = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+      const ob = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+      if (oa !== ob) return oa - ob;
+      return 0;
+    });
+
+  const featuredPortfolios = sortGroupByOrder(portfolios.filter(p => p.is_featured === 1));
+  const nonFeaturedPortfolios = sortGroupByOrder(portfolios.filter(p => p.is_featured !== 1));
+  const tickerPortfolios = sortPortfoliosByOrder(
+    portfolios.filter(p => p.is_ticker === 1 || p.is_ticker === (true as any))
+  );
+
+  const categoryBaseList =
+    portfolioFilter === 'featured'
+      ? portfolios.filter(p => p.is_featured === 1)
+      : portfolioFilter === 'ticker'
+      ? portfolios.filter(p => p.is_ticker === 1 || p.is_ticker === (true as any))
+      : portfolios;
+
+  const categoryFilteredPortfolios =
+    categoryFilter === 'ALL'
+      ? []
+      : sortPortfoliosByCategoryOrder(
+          categoryBaseList.filter(p => p.category === categoryFilter)
+        );
+
+  const reorderList = (list: Portfolio[], fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || toIdx < 0 || toIdx >= list.length) return;
+    const next = [...list];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    const updates = next
+      .map((p, index) => ({ id: p.id, order: index + 1, prevOrder: p.order }))
+      .filter(u => u.order !== u.prevOrder)
+      .map(({ id, order }) => ({ id, order }));
+    if (updates.length > 0) {
+      onReorderPortfolios(updates);
+    }
+  };
+
+  const reorderCategoryList = (list: Portfolio[], fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || toIdx < 0 || toIdx >= list.length) return;
+    const next = [...list];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    const updates = next
+      .map((p, index) => ({ id: p.id, categoryOrder: index + 1, prevOrder: p.categoryOrder }))
+      .filter(u => u.categoryOrder !== u.prevOrder)
+      .map(({ id, categoryOrder }) => ({ id, categoryOrder }));
+    if (updates.length > 0) {
+      onReorderPortfolios(updates);
+    }
+  };
+
+  const handleToggleFeatured = (item: Portfolio) => {
+    if (item.is_featured === 1) {
+      onUpdatePortfolio(item.id, { is_featured: 0 });
+    } else {
+      const nextOrder = featuredPortfolios.length + 1;
+      onUpdatePortfolio(item.id, { is_featured: 1, order: nextOrder });
     }
   };
 
@@ -1686,13 +2076,13 @@ const AdminDashboard = ({
                   </div>
                 </div>
 
-                <div className="space-y-8">
+                <div className="space-y-6">
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                       <h2 className="text-3xl font-bold">포트폴리오 관리</h2>
                       <p className="text-white/40 text-sm mt-1">
-                        상단 메인 3×3 그리드(<span className="text-[#0A5C36] font-bold">최대 9개</span>)와 
-                        하단 우에서 좌로 흘러가는 영상(<span className="text-amber-400 font-bold">하단 롤링</span>)을 각각 선택하여 관리할 수 있습니다.
+                        상단 메인 3×3 그리드(<span className="text-[#22c55e] font-bold">최대 9개</span>)와 
+                        하단 롤링 영상(<span className="text-amber-400 font-bold">티커</span>)을 구분하여 노출 여부와 순서를 바로 관리할 수 있습니다.
                       </p>
                     </div>
                     <button 
@@ -1701,141 +2091,285 @@ const AdminDashboard = ({
                         description: '',
                         thumbnail: '',
                         video_url: '',
-                        category: (settings.categories || '시술 정보').split(',')[0].trim(),
+                        category: categoryFilter !== 'ALL' ? categoryFilter : (categoriesList[0] || '시술 정보'),
                         is_featured: 0,
-                        is_ticker: 1
+                        is_ticker: 1,
+                        order: portfolios.length + 1
                       })}
-                      className="flex items-center gap-2 px-6 py-3 bg-[#0A5C36] rounded-full font-bold hover:bg-[#0c7042] transition-all cursor-pointer"
+                      className="flex items-center gap-2 px-5 py-2.5 bg-[#0A5C36] rounded-full font-bold hover:bg-[#0c7042] transition-all cursor-pointer whitespace-nowrap self-start md:self-auto"
                     >
                       <Plus size={18} /> 추가하기
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-6">
-                    {portfolios.map(item => (
-                      <div key={item.id} className={`p-6 rounded-2xl bg-white/5 border transition-all ${item.is_featured ? 'border-[#0A5C36]' : 'border-white/10'}`}>
-                        <div className="flex flex-col md:flex-row gap-6">
-                          <div className="w-full md:w-64 aspect-video bg-black rounded-xl overflow-hidden border border-white/10 relative group">
-                            <PortfolioThumbnail
-                              videoUrl={item.video_url}
-                              thumbnail={item.thumbnail}
-                              alt={item.title}
-                              className="w-full h-full object-cover object-center"
+                  {/* Primary Status Filter Tabs Bar */}
+                  <div className="space-y-3 border-b border-white/10 pb-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPortfolioFilter('all')}
+                        className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all border cursor-pointer ${
+                          portfolioFilter === 'all'
+                            ? 'bg-white text-black border-white'
+                            : 'bg-white/5 text-white/60 border-white/10 hover:text-white hover:border-white/25'
+                        }`}
+                      >
+                        전체 보기 ({portfolios.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPortfolioFilter('featured')}
+                        className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all border cursor-pointer ${
+                          portfolioFilter === 'featured'
+                            ? 'bg-[#0A5C36] text-white border-[#22c55e] shadow-[0_0_15px_rgba(34,197,94,0.25)]'
+                            : 'bg-white/5 text-white/60 border-white/10 hover:text-white hover:border-white/25'
+                        }`}
+                      >
+                        메인 9개 노출 중 (현재 {featuredPortfolios.length}/9개)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPortfolioFilter('ticker')}
+                        className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all border cursor-pointer ${
+                          portfolioFilter === 'ticker'
+                            ? 'bg-amber-500 text-black border-amber-400'
+                            : 'bg-white/5 text-white/60 border-white/10 hover:text-white hover:border-white/25'
+                        }`}
+                      >
+                        하단 롤링 노출 중 ({tickerPortfolios.length})
+                      </button>
+                    </div>
+
+                    {/* Dynamic Category Filter Bar (synced with '카테고리 관리') */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] font-bold text-white/40 mr-1 whitespace-nowrap">
+                        카테고리별 순서:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCategoryFilter('ALL')}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                          categoryFilter === 'ALL'
+                            ? 'bg-white/15 text-white border-white/40'
+                            : 'bg-white/[0.03] text-white/50 border-white/10 hover:text-white hover:border-white/25'
+                        }`}
+                      >
+                        전체 카테고리
+                      </button>
+                      {categoriesList.map((cat) => {
+                        const countInCat = categoryBaseList.filter(p => p.category === cat).length;
+                        const isSelected = categoryFilter === cat;
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setCategoryFilter(cat)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-bold transition-all border cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#22c55e] text-black border-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.3)]'
+                                : 'bg-white/[0.03] text-white/60 border-white/10 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            {cat} ({countInCat})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {categoryFilter === 'ALL' && featuredPortfolios.length > 9 && (
+                    <div className="px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium">
+                      * 현재 '메인 9개 노출'이 {featuredPortfolios.length}개 선택되어 있습니다. 실제 홈페이지 상단 3×3 그리드에는 순번 #1 ~ #9까지 9개만 노출됩니다.
+                    </div>
+                  )}
+
+                  {/* Category-Specific Ordering View */}
+                  {categoryFilter !== 'ALL' ? (
+                    <div className="space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-2 h-2 rounded-full bg-[#22c55e] shadow-[0_0_8px_#22c55e]" />
+                          <h3 className="text-base font-bold text-white">
+                            [{categoryFilter}] 카테고리 내 노출 순서 ({categoryFilteredPortfolios.length}개)
+                          </h3>
+                        </div>
+                        <span className="text-xs text-emerald-300/80">
+                          ▲ / ▼ 또는 순번 입력 시 해당 카테고리 탭 순서(#1~#9 노출)가 저장됩니다
+                        </span>
+                      </div>
+
+                      {categoryFilteredPortfolios.length > 0 ? (
+                        <div className="space-y-3">
+                          {categoryFilteredPortfolios.map((item, idx) => (
+                            <AdminPortfolioCard
+                              key={item.id}
+                              item={item}
+                              displayRank={idx + 1}
+                              totalInList={categoryFilteredPortfolios.length}
+                              isMainGridItem={item.is_featured === 1}
+                              orderMode="category"
+                              categoriesList={categoriesList}
+                              onMoveUp={() => reorderCategoryList(categoryFilteredPortfolios, idx, idx - 1)}
+                              onMoveDown={() => reorderCategoryList(categoryFilteredPortfolios, idx, idx + 1)}
+                              onSetRank={(rank) => reorderCategoryList(categoryFilteredPortfolios, idx, rank - 1)}
+                              onUpdatePortfolio={onUpdatePortfolio}
+                              onLinkChange={handlePortfolioLinkChange}
+                              onToggleFeatured={handleToggleFeatured}
+                              onDeletePortfolio={onDeletePortfolio}
                             />
-                            <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-                              {item.is_featured === 1 && (
-                                <div className="px-2.5 py-0.5 bg-[#0A5C36] text-white text-[10px] font-bold rounded-full shadow-lg">
-                                  메인 9개 노출
-                                </div>
-                              )}
-                              {(item.is_ticker === 1 || item.is_ticker === (true as any)) && (
-                                <div className="px-2.5 py-0.5 bg-amber-500 text-black text-[10px] font-bold rounded-full shadow-lg">
-                                  하단 롤링 노출
-                                </div>
-                              )}
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-12 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-white/40 text-sm">
+                          [{categoryFilter}] 카테고리에 해당하는 영상이 없습니다.
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {/* Filtered Views (All Categories) */}
+                      {portfolioFilter === 'all' && (
+                        <div className="space-y-8">
+                          {/* Section 1: Main 3x3 Grid Featured List */}
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between px-1">
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-2 h-2 rounded-full bg-[#22c55e] shadow-[0_0_8px_#22c55e]" />
+                                <h3 className="text-base font-bold text-white">
+                                  메인 3×3 그리드 노출 목록 ({Math.min(featuredPortfolios.length, 9)}/9)
+                                </h3>
+                              </div>
+                              <span className="text-xs text-white/40">▲ / ▼ 버튼 또는 숫자 입력으로 즉시 순서 변경</span>
                             </div>
-                          </div>
-                          <div className="flex-1 space-y-4">
-                            <div className="flex items-start justify-between gap-4">
-                              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                  <div className="flex items-center justify-between">
-                                    <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest">제목</label>
-                                    {item.video_url && (
-                                      <button
-                                        type="button"
-                                        onClick={async () => {
-                                          const title = await fetchYoutubeTitle(item.video_url);
-                                          if (title) {
-                                            onUpdatePortfolio(item.id, { title });
-                                          }
-                                        }}
-                                        className="text-[10px] text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 cursor-pointer"
-                                      >
-                                        <RefreshCw size={10} /> 실제 유튜브 제목 적용
-                                      </button>
-                                    )}
-                                  </div>
-                                  <input 
-                                    type="text" 
-                                    value={item.title}
-                                    onChange={e => onUpdatePortfolio(item.id, { title: e.target.value })}
-                                    className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-[#0A5C36] outline-none"
+
+                            {featuredPortfolios.length > 0 ? (
+                              <div className="space-y-3">
+                                {featuredPortfolios.map((item, idx) => (
+                                  <AdminPortfolioCard
+                                    key={item.id}
+                                    item={item}
+                                    displayRank={idx + 1}
+                                    totalInList={featuredPortfolios.length}
+                                    isMainGridItem={true}
+                                    orderMode="main"
+                                    categoriesList={categoriesList}
+                                    onMoveUp={() => reorderList(featuredPortfolios, idx, idx - 1)}
+                                    onMoveDown={() => reorderList(featuredPortfolios, idx, idx + 1)}
+                                    onSetRank={(rank) => reorderList(featuredPortfolios, idx, rank - 1)}
+                                    onUpdatePortfolio={onUpdatePortfolio}
+                                    onLinkChange={handlePortfolioLinkChange}
+                                    onToggleFeatured={handleToggleFeatured}
+                                    onDeletePortfolio={onDeletePortfolio}
                                   />
-                                </div>
-                                <div className="space-y-2">
-                                  <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest">카테고리</label>
-                                  <select 
-                                    value={item.category}
-                                    onChange={e => onUpdatePortfolio(item.id, { category: e.target.value })}
-                                    className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-[#0A5C36] outline-none"
-                                  >
-                                    {(settings.categories || '시술 정보,트렌드/이슈,원장님 토크,리얼 후기').split(',').map(cat => (
-                                      <option key={cat.trim()} value={cat.trim()}>{cat.trim()}</option>
-                                    ))}
-                                  </select>
-                                </div>
+                                ))}
                               </div>
-                              
-                              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                                <button 
-                                  onClick={() => onUpdatePortfolio(item.id, { is_featured: item.is_featured ? 0 : 1 })}
-                                  className={`flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border whitespace-nowrap ${
-                                    item.is_featured 
-                                      ? 'bg-[#0A5C36] border-[#0A5C36] text-white shadow-sm' 
-                                      : 'bg-white/5 border-white/10 text-white/40 hover:border-white/30'
-                                  }`}
-                                >
-                                  <Check size={13} className={item.is_featured ? 'opacity-100' : 'opacity-0'} />
-                                  {item.is_featured ? '메인 9개 노출 중' : '메인 9개 노출'}
-                                </button>
+                            ) : (
+                              <div className="py-8 px-4 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-white/40 text-sm">
+                                메인 9개 노출로 선택된 영상이 없습니다. 아래 목록에서 '메인 9개 노출' 버튼을 눌러 지정해주세요.
+                              </div>
+                            )}
+                          </div>
 
-                                <button 
-                                  onClick={() => onUpdatePortfolio(item.id, { is_ticker: (item.is_ticker === 1 || item.is_ticker === (true as any)) ? 0 : 1 })}
-                                  className={`flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all border whitespace-nowrap ${
-                                    (item.is_ticker === 1 || item.is_ticker === (true as any))
-                                      ? 'bg-amber-500/20 border-amber-500/80 text-amber-300' 
-                                      : 'bg-white/5 border-white/10 text-white/40 hover:border-white/30'
-                                  }`}
-                                >
-                                  <Sparkles size={13} />
-                                  {(item.is_ticker === 1 || item.is_ticker === (true as any)) ? '하단 롤링 노출 중' : '하단 롤링 노출'}
-                                </button>
+                          {/* Section 2: Non-Featured / Rolling-Only List */}
+                          <div className="space-y-3 pt-2 border-t border-white/10">
+                            <div className="flex items-center justify-between px-1">
+                              <div className="flex items-center gap-2.5">
+                                <span className="w-2 h-2 rounded-full bg-white/40" />
+                                <h3 className="text-base font-bold text-white/80">
+                                  일반 / 하단 롤링 전용 목록 ({nonFeaturedPortfolios.length})
+                                </h3>
                               </div>
                             </div>
 
-                            <div className="space-y-2">
-                              <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest">설명</label>
-                              <textarea 
-                                value={item.description}
-                                onChange={e => onUpdatePortfolio(item.id, { description: e.target.value })}
-                                rows={2}
-                                className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-[#0A5C36] outline-none resize-none"
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="text-[10px] font-bold text-white/30 uppercase tracking-widest">유튜브 링크 (자동 썸네일 추출)</label>
-                              <div className="flex gap-2">
-                                <input 
-                                  type="text" 
-                                  value={item.video_url}
-                                  onChange={e => handlePortfolioLinkChange(item.id, e.target.value)}
-                                  placeholder="https://youtube.com/watch?v=... 또는 https://youtube.com/shorts/..."
-                                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-[#0A5C36] outline-none"
-                                />
-                                <button 
-                                  onClick={() => onDeletePortfolio(item.id)}
-                                  className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-all"
-                                >
-                                  <Trash2 size={20} />
-                                </button>
+                            {nonFeaturedPortfolios.length > 0 ? (
+                              <div className="space-y-3">
+                                {nonFeaturedPortfolios.map((item, idx) => (
+                                  <AdminPortfolioCard
+                                    key={item.id}
+                                    item={item}
+                                    displayRank={idx + 1}
+                                    totalInList={nonFeaturedPortfolios.length}
+                                    isMainGridItem={false}
+                                    orderMode="general"
+                                    categoriesList={categoriesList}
+                                    onMoveUp={() => reorderList(nonFeaturedPortfolios, idx, idx - 1)}
+                                    onMoveDown={() => reorderList(nonFeaturedPortfolios, idx, idx + 1)}
+                                    onSetRank={(rank) => reorderList(nonFeaturedPortfolios, idx, rank - 1)}
+                                    onUpdatePortfolio={onUpdatePortfolio}
+                                    onLinkChange={handlePortfolioLinkChange}
+                                    onToggleFeatured={handleToggleFeatured}
+                                    onDeletePortfolio={onDeletePortfolio}
+                                  />
+                                ))}
                               </div>
-                            </div>
+                            ) : (
+                              <div className="py-6 px-4 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-white/40 text-sm">
+                                그 외 등록된 영상이 없습니다.
+                              </div>
+                            )}
                           </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      )}
+
+                      {portfolioFilter === 'featured' && (
+                        <div className="space-y-3">
+                          {featuredPortfolios.length > 0 ? (
+                            featuredPortfolios.map((item, idx) => (
+                              <AdminPortfolioCard
+                                key={item.id}
+                                item={item}
+                                displayRank={idx + 1}
+                                totalInList={featuredPortfolios.length}
+                                isMainGridItem={true}
+                                orderMode="main"
+                                categoriesList={categoriesList}
+                                onMoveUp={() => reorderList(featuredPortfolios, idx, idx - 1)}
+                                onMoveDown={() => reorderList(featuredPortfolios, idx, idx + 1)}
+                                onSetRank={(rank) => reorderList(featuredPortfolios, idx, rank - 1)}
+                                onUpdatePortfolio={onUpdatePortfolio}
+                                onLinkChange={handlePortfolioLinkChange}
+                                onToggleFeatured={handleToggleFeatured}
+                                onDeletePortfolio={onDeletePortfolio}
+                              />
+                            ))
+                          ) : (
+                            <div className="py-12 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-white/40 text-sm">
+                              메인 9개 노출 중인 영상이 없습니다.
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {portfolioFilter === 'ticker' && (
+                        <div className="space-y-3">
+                          {tickerPortfolios.length > 0 ? (
+                            tickerPortfolios.map((item, idx) => (
+                              <AdminPortfolioCard
+                                key={item.id}
+                                item={item}
+                                displayRank={idx + 1}
+                                totalInList={tickerPortfolios.length}
+                                isMainGridItem={item.is_featured === 1}
+                                orderMode="general"
+                                categoriesList={categoriesList}
+                                onMoveUp={() => reorderList(tickerPortfolios, idx, idx - 1)}
+                                onMoveDown={() => reorderList(tickerPortfolios, idx, idx + 1)}
+                                onSetRank={(rank) => reorderList(tickerPortfolios, idx, rank - 1)}
+                                onUpdatePortfolio={onUpdatePortfolio}
+                                onLinkChange={handlePortfolioLinkChange}
+                                onToggleFeatured={handleToggleFeatured}
+                                onDeletePortfolio={onDeletePortfolio}
+                              />
+                            ))
+                          ) : (
+                            <div className="py-12 rounded-2xl bg-white/[0.02] border border-dashed border-white/10 text-center text-white/40 text-sm">
+                              하단 롤링 노출 중인 영상이 없습니다.
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -1960,7 +2494,7 @@ export default function App() {
       
       // Seed initial portfolios if empty AND user is admin
       if (items.length === 0 && isAdminUser(auth.currentUser)) {
-        const initialPortfolios = DEFAULT_PORTFOLIOS.map(p => ({
+        const initialPortfolios = DEFAULT_PORTFOLIOS.map((p, idx) => ({
           title: p.title,
           description: p.description,
           thumbnail: p.thumbnail,
@@ -1968,6 +2502,7 @@ export default function App() {
           category: p.category || '시술 정보',
           is_featured: p.is_featured,
           is_ticker: p.is_ticker || 1,
+          order: idx + 1,
           created_at: serverTimestamp()
         }));
         initialPortfolios.forEach(p => addDoc(collection(db, 'portfolios'), p).catch(err => handleFirestoreError(err, OperationType.CREATE, 'portfolios')));
@@ -2028,6 +2563,20 @@ export default function App() {
     }
   };
 
+  const handleReorderPortfolios = async (
+    updates: { id: string; order?: number; categoryOrder?: number }[]
+  ) => {
+    try {
+      const batch = writeBatch(db);
+      updates.forEach(({ id, ...fields }) => {
+        batch.update(doc(db, 'portfolios', id), fields);
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, 'portfolios');
+    }
+  };
+
   const handleAddPost = async (post: Partial<Post>) => {
     try {
       await addDoc(collection(db, 'posts'), {
@@ -2076,6 +2625,7 @@ export default function App() {
                   onAddPortfolio={handleAddPortfolio}
                   onDeletePortfolio={handleDeletePortfolio}
                   onUpdatePortfolio={handleUpdatePortfolio}
+                  onReorderPortfolios={handleReorderPortfolios}
                   onAddPost={handleAddPost}
                   onDeletePost={handleDeletePost}
                 />
