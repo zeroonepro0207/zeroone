@@ -2689,36 +2689,75 @@ export default function App() {
           ) : (
             <>
               <Hero settings={settings} />
-              <section id="services" className="py-32 px-6 border-y border-white/5">
+              <section id="services" className="py-24 sm:py-32 px-4 sm:px-6 border-y border-white/5">
                 <div className="max-w-7xl mx-auto">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-                    <div className="space-y-6 group">
-                      <div className="w-16 h-16 bg-[#0A5C36]/10 rounded-2xl flex items-center justify-center text-[#0A5C36] group-hover:bg-[#0A5C36] group-hover:text-white transition-all duration-500 shadow-[0_0_20px_rgba(10,92,54,0)] group-hover:shadow-[0_0_30px_rgba(10,92,54,0.4)]">
-                        <Stethoscope size={32} />
-                      </div>
-                      <h3 className="text-2xl font-bold">병원 유튜브</h3>
-                      <p className="text-white/50 leading-relaxed">
-                        병원 전문 브랜딩을 위한 유튜브 채널 기획부터 촬영, 편집까지. 신뢰감을 주는 고퀄리티 의료 콘텐츠를 제작합니다.
-                      </p>
-                    </div>
-                    <div className="space-y-6 group">
-                      <div className="w-16 h-16 bg-[#0A5C36]/10 rounded-2xl flex items-center justify-center text-[#0A5C36] group-hover:bg-[#0A5C36] group-hover:text-white transition-all duration-500 shadow-[0_0_20px_rgba(10,92,54,0)] group-hover:shadow-[0_0_30px_rgba(10,92,54,0.4)]">
-                        <Building2 size={32} />
-                      </div>
-                      <h3 className="text-2xl font-bold">병원·기업 홍보영상</h3>
-                      <p className="text-white/50 leading-relaxed">
-                        브랜드의 가치를 시각적으로 극대화하는 시네마틱 홍보 영상을 제작합니다. 전문성과 신뢰를 담은 최상의 결과물을 보장합니다.
-                      </p>
-                    </div>
-                    <div className="space-y-6 group">
-                      <div className="w-16 h-16 bg-[#0A5C36]/10 rounded-2xl flex items-center justify-center text-[#0A5C36] group-hover:bg-[#0A5C36] group-hover:text-white transition-all duration-500 shadow-[0_0_20px_rgba(10,92,54,0)] group-hover:shadow-[0_0_30px_rgba(10,92,54,0.4)]">
-                        <GraduationCap size={32} />
-                      </div>
-                      <h3 className="text-2xl font-bold">강의영상</h3>
-                      <p className="text-white/50 leading-relaxed">
-                        전달력을 높이는 깔끔한 편집과 자막 디자인으로 학습 효율을 극대화하는 전문 교육 및 강의 영상을 제작합니다.
-                      </p>
-                    </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7 lg:gap-8">
+                    {[
+                      {
+                        num: '01',
+                        icon: Stethoscope,
+                        title: '병원 유튜브',
+                        description: '병원 전문 브랜딩을 위한 유튜브 채널 기획부터 촬영, 편집까지. 신뢰감을 주는 고퀄리티 의료 콘텐츠를 제작합니다.',
+                        tags: ['#채널기획·브랜딩', '#롱폼·숏폼', '#의료법심의준수'],
+                      },
+                      {
+                        num: '02',
+                        icon: Building2,
+                        title: '기관·기업 유튜브',
+                        description: '브랜드의 가치를 시각적으로 극대화하는 시네마틱 홍보 영상을 제작합니다. 전문성과 신뢰를 담은 최상의 결과물을 보장합니다.',
+                        tags: ['#시네마틱연출', '#브랜드필름', '#4K고화질촬영'],
+                      },
+                      {
+                        num: '03',
+                        icon: GraduationCap,
+                        title: '온라인 강의영상',
+                        description: '전달력을 높이는 깔끔한 편집과 자막 디자인으로 학습 효율을 극대화하는 전문 교육 및 강의 영상을 제작합니다.',
+                        tags: ['#모션자막디자인', '#멀티캠촬영', '#고음질수음'],
+                      },
+                    ].map((service) => {
+                      const IconComponent = service.icon;
+                      return (
+                        <div
+                          key={service.num}
+                          className="service-card relative overflow-hidden bg-zinc-900/60 backdrop-blur-md border border-white/10 rounded-2xl p-7 sm:p-8 flex flex-col justify-between group"
+                        >
+                          {/* Subtle Top-Right Number Watermark */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-4 right-6 text-6xl sm:text-7xl font-black tracking-tighter text-white/[0.04] select-none pointer-events-none leading-none"
+                          >
+                            {service.num}
+                          </span>
+
+                          <div className="relative z-10 space-y-5">
+                            {/* Jewel-like Icon Box */}
+                            <div className="service-card-icon w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-gradient-to-br from-[#22c55e]/20 via-[#0A5C36]/25 to-emerald-950/60 border border-green-500/30 flex items-center justify-center text-[#4ade80] shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_0_20px_rgba(34,197,94,0.12)]">
+                              <IconComponent size={28} className="sm:w-[30px] sm:h-[30px]" />
+                            </div>
+
+                            <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight break-keep">
+                              {service.title}
+                            </h3>
+
+                            <p className="text-neutral-300/80 text-[14.5px] sm:text-[15px] leading-relaxed break-keep">
+                              {service.description}
+                            </p>
+                          </div>
+
+                          {/* Bottom Core Keyword Tags */}
+                          <div className="relative z-10 border-t border-white/10 pt-5 mt-7 flex flex-wrap gap-2">
+                            {service.tags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="bg-white/5 border border-white/10 text-xs text-neutral-300 rounded-full px-3 py-1 whitespace-nowrap"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </section>
