@@ -249,14 +249,87 @@ const Navbar = ({
   );
 };
 
-const getYoutubeId = (url?: string) => {
+const getYoutubeId = (url?: string): string | null => {
   if (!url) return null;
-  const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-  const match = url.match(regExp);
-  if (match && match[2].length === 11) {
-    return match[2];
+  const trimmed = url.trim();
+  const regExp = /(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:shorts\/|live\/|embed\/|v\/|watch\?(?:.*&)?v=))([a-zA-Z0-9_-]{11})(?:[?&#/]|$)/;
+  const match = trimmed.match(regExp);
+  if (match && match[1]) {
+    return match[1];
   }
   return null;
+};
+
+const getYoutubeThumbnailCandidates = (videoUrl?: string): string[] => {
+  const id = getYoutubeId(videoUrl);
+  if (!id) return [];
+  return [
+    `https://img.youtube.com/vi/${id}/maxresdefault.jpg`,
+    `https://img.youtube.com/vi/${id}/sddefault.jpg`,
+    `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+    `https://img.youtube.com/vi/${id}/mqdefault.jpg`,
+  ];
+};
+
+const PortfolioThumbnail = ({
+  videoUrl,
+  thumbnail,
+  alt,
+  className = "w-full h-full object-cover object-center",
+}: {
+  videoUrl?: string;
+  thumbnail?: string;
+  alt: string;
+  className?: string;
+}) => {
+  const ytId = getYoutubeId(videoUrl);
+  const hasCustomThumb = Boolean(
+    thumbnail &&
+    !thumbnail.includes('picsum.photos') &&
+    !thumbnail.includes('img.youtube.com') &&
+    !thumbnail.includes('i.ytimg.com')
+  );
+
+  const candidates = ytId && !hasCustomThumb
+    ? getYoutubeThumbnailCandidates(videoUrl)
+    : (thumbnail && !thumbnail.includes('picsum.photos') ? [thumbnail] : []);
+
+  const [candidateIdx, setCandidateIdx] = useState(0);
+
+  useEffect(() => {
+    setCandidateIdx(0);
+  }, [ytId, thumbnail]);
+
+  const currentSrc = candidates[candidateIdx];
+
+  const handleNextCandidate = () => {
+    if (candidateIdx < candidates.length - 1) {
+      setCandidateIdx(prev => prev + 1);
+    }
+  };
+
+  if (!currentSrc) {
+    return (
+      <div className="w-full h-full bg-neutral-900 flex items-center justify-center text-white/20">
+        <Youtube size={28} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={currentSrc}
+      alt={alt}
+      className={className}
+      referrerPolicy="no-referrer"
+      onError={handleNextCandidate}
+      onLoad={(e) => {
+        if (ytId && e.currentTarget.naturalWidth <= 120 && candidateIdx < candidates.length - 1) {
+          handleNextCandidate();
+        }
+      }}
+    />
+  );
 };
 
 const Hero = ({ settings }: { settings: SiteSettings }) => {
@@ -413,7 +486,9 @@ const Hero = ({ settings }: { settings: SiteSettings }) => {
 const fetchYoutubeTitle = async (url: string): Promise<string | null> => {
   if (!url) return null;
   try {
-    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`);
+    const id = getYoutubeId(url);
+    const targetUrl = id ? `https://www.youtube.com/watch?v=${id}` : url;
+    const res = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`);
     if (!res.ok) return null;
     const data = await res.json();
     return data.title || null;
@@ -445,8 +520,8 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
     ? [...displayPortfolios].sort((a, b) => (b.is_featured || 0) - (a.is_featured || 0))
     : displayPortfolios.filter(p => p.category === activeCategory);
 
-  // 6 main video cards for the 2x3 grid
-  const gridItems = filteredItems.slice(0, 6);
+  // 9 main video cards for the 3x3 grid
+  const gridItems = filteredItems.slice(0, 9);
 
   // Flowing ticker items: ONLY from the user's admin portfolios
   const userTickerPortfolios = displayPortfolios.filter(p => p.is_ticker === 1 || p.is_ticker === (true as any));
@@ -491,7 +566,7 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
           </div>
         </div>
 
-        {/* 2 Rows x 3 Columns Main Grid with Responsive Category Transitions */}
+        {/* 3 Rows x 3 Columns Main Grid with Responsive Category Transitions */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeCategory}
@@ -519,11 +594,11 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
                 >
                   {/* 16:9 Thumbnail Container */}
                   <div className="relative aspect-video w-full overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-900 border border-white/5 transition-all duration-300 group-hover:border-white/20 group-hover:shadow-[0_12px_36px_rgba(0,0,0,0.8)]">
-                    <img 
-                      src={item.thumbnail} 
-                      className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105" 
+                    <PortfolioThumbnail
+                      videoUrl={item.video_url}
+                      thumbnail={item.thumbnail}
                       alt={item.title}
-                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
                     />
                     
                     {/* Top-Right Circular Play Badge */}
@@ -573,11 +648,11 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
                     className="flex-shrink-0 w-[220px] sm:w-[260px] md:w-[290px] cursor-pointer group flex flex-col"
                   >
                     <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 border border-white/10 group-hover:border-white/30 transition-all duration-300">
-                      <img
-                        src={item.thumbnail}
+                      <PortfolioThumbnail
+                        videoUrl={item.video_url}
+                        thumbnail={item.thumbnail}
                         alt={item.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
                         <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-md transition-transform group-hover:scale-110">
@@ -599,11 +674,11 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
                     className="flex-shrink-0 w-[220px] sm:w-[260px] md:w-[290px] cursor-pointer group flex flex-col"
                   >
                     <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-neutral-900 border border-white/10 group-hover:border-white/30 transition-all duration-300">
-                      <img
-                        src={item.thumbnail}
+                      <PortfolioThumbnail
+                        videoUrl={item.video_url}
+                        thumbnail={item.thumbnail}
                         alt={item.title}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
                         <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-md transition-transform group-hover:scale-110">
@@ -1344,7 +1419,7 @@ const getYoutubeThumbnail = (url: string) => {
   if (id) {
     return `https://img.youtube.com/vi/${id}/maxresdefault.jpg`;
   }
-  return 'https://picsum.photos/seed/video/800/450';
+  return '';
 };
 
 const AdminDashboard = ({ 
@@ -1616,7 +1691,7 @@ const AdminDashboard = ({
                     <div>
                       <h2 className="text-3xl font-bold">포트폴리오 관리</h2>
                       <p className="text-white/40 text-sm mt-1">
-                        상단 메인 2×3 그리드(<span className="text-[#0A5C36] font-bold">최대 6개</span>)와 
+                        상단 메인 3×3 그리드(<span className="text-[#0A5C36] font-bold">최대 9개</span>)와 
                         하단 우에서 좌로 흘러가는 영상(<span className="text-amber-400 font-bold">하단 롤링</span>)을 각각 선택하여 관리할 수 있습니다.
                       </p>
                     </div>
@@ -1624,7 +1699,7 @@ const AdminDashboard = ({
                       onClick={() => onAddPortfolio({
                         title: '새로운 프로젝트',
                         description: '',
-                        thumbnail: 'https://picsum.photos/seed/new/800/450',
+                        thumbnail: '',
                         video_url: '',
                         category: (settings.categories || '시술 정보').split(',')[0].trim(),
                         is_featured: 0,
@@ -1641,11 +1716,16 @@ const AdminDashboard = ({
                       <div key={item.id} className={`p-6 rounded-2xl bg-white/5 border transition-all ${item.is_featured ? 'border-[#0A5C36]' : 'border-white/10'}`}>
                         <div className="flex flex-col md:flex-row gap-6">
                           <div className="w-full md:w-64 aspect-video bg-black rounded-xl overflow-hidden border border-white/10 relative group">
-                            <img src={item.thumbnail} className="w-full h-full object-cover" alt="" referrerPolicy="no-referrer" />
+                            <PortfolioThumbnail
+                              videoUrl={item.video_url}
+                              thumbnail={item.thumbnail}
+                              alt={item.title}
+                              className="w-full h-full object-cover object-center"
+                            />
                             <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
                               {item.is_featured === 1 && (
                                 <div className="px-2.5 py-0.5 bg-[#0A5C36] text-white text-[10px] font-bold rounded-full shadow-lg">
-                                  메인 6개 노출
+                                  메인 9개 노출
                                 </div>
                               )}
                               {(item.is_ticker === 1 || item.is_ticker === (true as any)) && (
@@ -1707,7 +1787,7 @@ const AdminDashboard = ({
                                   }`}
                                 >
                                   <Check size={13} className={item.is_featured ? 'opacity-100' : 'opacity-0'} />
-                                  {item.is_featured ? '메인 6개 노출 중' : '메인 6개 노출'}
+                                  {item.is_featured ? '메인 9개 노출 중' : '메인 9개 노출'}
                                 </button>
 
                                 <button 
@@ -1740,7 +1820,7 @@ const AdminDashboard = ({
                                   type="text" 
                                   value={item.video_url}
                                   onChange={e => handlePortfolioLinkChange(item.id, e.target.value)}
-                                  placeholder="https://youtube.com/watch?v=..."
+                                  placeholder="https://youtube.com/watch?v=... 또는 https://youtube.com/shorts/..."
                                   className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm focus:border-[#0A5C36] outline-none"
                                 />
                                 <button 
