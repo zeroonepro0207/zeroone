@@ -513,9 +513,9 @@ interface SubMetric {
 }
 
 const SUB_TRACK_METRICS: SubMetric[] = [
-  { id: 'medical', target: 450, suffix: '건', hasPlus: true, label: '병의원 유튜브 제작 편수' },
-  { id: 'corporate', target: 100, suffix: '건', hasPlus: true, label: '기업·기관 유튜브 제작 편수' },
-  { id: 'lecture', target: 40, suffix: '건', hasPlus: false, label: '온라인 강의 제작 편수' },
+  { id: 'medical', target: 450, suffix: '편', hasPlus: true, label: '병의원 유튜브 제작 편수' },
+  { id: 'corporate', target: 100, suffix: '편', hasPlus: true, label: '기업·기관 유튜브 제작 편수' },
+  { id: 'lecture', target: 40, suffix: '편', hasPlus: false, label: '온라인 강의 제작 편수' },
 ];
 
 const INITIAL_VIEW_TARGET = 6000000;
