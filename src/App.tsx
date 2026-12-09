@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Fragment, Component, ReactNode } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import { 
   Play, 
   Instagram, 
@@ -175,25 +175,42 @@ const Navbar = ({
     setIsMobileMenuOpen(false);
     
     setTimeout(() => {
+      if (id === 'home') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       const element = document.getElementById(id);
       if (element) {
         element.scrollIntoView({ behavior: 'smooth' });
-      } else if (id === 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     }, 100);
   };
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-black/80 backdrop-blur-md border-b border-white/10">
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-center relative">
-        {/* Desktop Menu - 가운데 정렬 */}
-        <div className="hidden md:flex items-center justify-center gap-10 text-sm font-medium text-white/70">
-          <button onClick={() => scrollTo('home')} className="hover:text-white transition-colors cursor-pointer">홈</button>
-          <button onClick={() => scrollTo('services')} className="hover:text-white transition-colors cursor-pointer">서비스</button>
-          <button onClick={() => scrollTo('portfolio')} className="hover:text-white transition-colors cursor-pointer">포트폴리오</button>
-          <button onClick={() => scrollTo('pricing')} className="hover:text-white transition-colors cursor-pointer">가격안내</button>
-          <button onClick={() => scrollTo('contact')} className="hover:text-white transition-colors cursor-pointer">문의하기</button>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-20 flex items-center justify-between md:justify-center relative gap-4">
+        {/* Brand Logo (좌측 배치 - 클릭 시 최상단 이동) */}
+        <button
+          type="button"
+          onClick={() => scrollTo('home')}
+          aria-label="제로원프로덕션 홈으로 이동"
+          className="md:absolute md:left-6 flex items-center shrink-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22c55e] rounded-md py-1"
+        >
+          <img
+            src="/assets/logo.png"
+            alt="ZERO ONE Production"
+            referrerPolicy="no-referrer"
+            className="h-6 sm:h-7 md:h-8 w-auto object-contain brightness-0 invert transition-all duration-200 group-hover:drop-shadow-[0_0_10px_rgba(34,197,94,0.45)]"
+          />
+        </button>
+
+        {/* Desktop Menu - 화면 정중앙 정렬 유지 */}
+        <div className="hidden md:flex items-center justify-center gap-8 lg:gap-10 text-sm font-medium text-white/70">
+          <button onClick={() => scrollTo('home')} className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">홈</button>
+          <button onClick={() => scrollTo('services')} className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">서비스</button>
+          <button onClick={() => scrollTo('portfolio')} className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">포트폴리오</button>
+          <button onClick={() => scrollTo('pricing')} className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">가격안내</button>
+          <button onClick={() => scrollTo('contact')} className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0">문의하기</button>
         </div>
 
         {/* Desktop Admin Access Toggle (우측 절대 배치) */}
@@ -201,7 +218,7 @@ const Navbar = ({
           <div className="hidden md:block absolute right-6">
             <button 
               onClick={onAdminClick}
-              className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-full border border-white/10 transition-all text-white text-sm cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-full border border-white/10 transition-all text-white text-sm cursor-pointer whitespace-nowrap shrink-0"
             >
               {isAdmin ? <LogOut size={16} /> : <LayoutDashboard size={16} />}
               {isAdmin ? '나가기' : '관리자'}
@@ -210,11 +227,12 @@ const Navbar = ({
         )}
 
         {/* Mobile Menu Toggle (우측 정렬) */}
-        <div className="md:hidden flex items-center justify-end w-full gap-4">
+        <div className="md:hidden flex items-center justify-end gap-2 sm:gap-3 shrink-0">
           {showAdminAccess && (
             <button 
               onClick={onAdminClick}
               className="p-2 bg-white/5 rounded-full border border-white/10 text-white cursor-pointer"
+              aria-label={isAdmin ? '관리자 나가기' : '관리자 열기'}
             >
               {isAdmin ? <LogOut size={18} /> : <LayoutDashboard size={18} />}
             </button>
@@ -481,6 +499,154 @@ const Hero = ({ settings }: { settings: SiteSettings }) => {
             className="w-[1.5px] h-7 sm:h-9 bg-gradient-to-b from-white via-[#0A5C36] to-transparent rounded-full" 
           />
         </motion.div>
+      </div>
+    </section>
+  );
+};
+
+interface SubMetric {
+  id: string;
+  target: number;
+  suffix: string;
+  hasPlus: boolean;
+  label: string;
+}
+
+const SUB_TRACK_METRICS: SubMetric[] = [
+  { id: 'medical', target: 450, suffix: '건', hasPlus: true, label: '병의원 유튜브 제작 편수' },
+  { id: 'corporate', target: 100, suffix: '건', hasPlus: true, label: '기업·기관 유튜브 제작 편수' },
+  { id: 'lecture', target: 40, suffix: '건', hasPlus: false, label: '온라인 강의 제작 편수' },
+];
+
+const INITIAL_VIEW_TARGET = 6000000;
+
+const TrackRecordSection = () => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const [viewCount, setViewCount] = useState<number>(0);
+  const [subCounts, setSubCounts] = useState<number[]>(() => SUB_TRACK_METRICS.map(() => 0));
+  const hasAnimatedRef = useRef(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || hasAnimatedRef.current) return;
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let frameId = 0;
+    let intervalId: number | undefined;
+
+    const startLiveUpCount = () => {
+      if (intervalId !== undefined) return;
+      intervalId = window.setInterval(() => {
+        setViewCount((prev) => prev + 1);
+      }, 1000);
+    };
+
+    const startCountUp = () => {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+
+      if (prefersReducedMotion) {
+        setViewCount(INITIAL_VIEW_TARGET);
+        setSubCounts(SUB_TRACK_METRICS.map((m) => m.target));
+        startLiveUpCount();
+        return;
+      }
+
+      const duration = 1500;
+      const startTime = performance.now();
+
+      const tick = (now: number) => {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+
+        setViewCount(Math.round(INITIAL_VIEW_TARGET * eased));
+        setSubCounts(SUB_TRACK_METRICS.map((m) => Math.round(m.target * eased)));
+
+        if (progress < 1) {
+          frameId = requestAnimationFrame(tick);
+        } else {
+          setViewCount(INITIAL_VIEW_TARGET);
+          setSubCounts(SUB_TRACK_METRICS.map((m) => m.target));
+          startLiveUpCount();
+        }
+      };
+
+      frameId = requestAnimationFrame(tick);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            startCountUp();
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+
+    return () => {
+      observer.disconnect();
+      if (frameId) cancelAnimationFrame(frameId);
+      if (intervalId !== undefined) clearInterval(intervalId);
+    };
+  }, []);
+
+  return (
+    <section
+      ref={sectionRef}
+      aria-label="누적 성과 지표"
+      className="relative z-10 bg-black pt-10 pb-2 sm:pt-12 sm:pb-4 px-4 sm:px-6"
+    >
+      <div className="max-w-7xl mx-auto">
+        <div className="bg-zinc-900/60 backdrop-blur-md border border-white/10 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden">
+          {/* Top Row: Hero Cumulative Views (6,000,000+ live up-counting) */}
+          <div className="py-7 sm:py-9 px-4 sm:px-6 flex flex-col items-center justify-center text-center border-b border-white/10 bg-gradient-to-b from-[#22c55e]/[0.06] to-transparent">
+            <div className="flex items-center justify-center gap-2 mb-2.5">
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse shadow-[0_0_10px_#22c55e]"
+              />
+              <span className="text-xs sm:text-sm font-semibold text-zinc-300 tracking-wide">
+                누적 조회수
+              </span>
+            </div>
+            <div className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight tabular-nums whitespace-nowrap leading-none flex items-baseline justify-center">
+              <span>{viewCount.toLocaleString('ko-KR')}</span>
+              <span className="text-[#22c55e] font-black ml-1 drop-shadow-[0_0_18px_rgba(34,197,94,0.6)]">+</span>
+            </div>
+          </div>
+
+          {/* Bottom Row: 3 Production Count Metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-white/10">
+            {SUB_TRACK_METRICS.map((metric, idx) => (
+              <div
+                key={metric.id}
+                className="py-5 sm:py-6 px-4 sm:px-6 flex flex-col items-center justify-center text-center"
+              >
+                <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight tabular-nums whitespace-nowrap leading-none flex items-baseline justify-center">
+                  <span>{subCounts[idx].toLocaleString('ko-KR')}</span>
+                  <span className="text-[0.68em] font-bold text-white/95 ml-0.5">{metric.suffix}</span>
+                  {metric.hasPlus && (
+                    <span className="text-[#22c55e] font-black ml-0.5 drop-shadow-[0_0_10px_rgba(34,197,94,0.45)]">+</span>
+                  )}
+                </div>
+                <p className="mt-2 text-xs sm:text-[13px] font-medium text-zinc-400 break-keep leading-snug">
+                  {metric.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -795,21 +961,25 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
   );
 };
 
+type PlanKey = 'A' | 'B' | 'C';
+
 interface PlanTableRow {
   category: string;
   categoryDetail?: string;
   spec: string;
+  specSub?: string;
   isHighlight?: boolean;
+  isPermanentNeon?: boolean;
   isDimmed?: boolean;
 }
 
 interface PricingPlanData {
   id: string;
+  planKey: PlanKey;
   name: string;
   price: string;
   vatInfo: string;
-  isPopular?: boolean;
-  badge?: string;
+  badge: string;
   ctaText: string;
   tableRows: PlanTableRow[];
 }
@@ -817,11 +987,12 @@ interface PricingPlanData {
 const PRICING_PLANS: PricingPlanData[] = [
   {
     id: 'plan-a',
+    planKey: 'A',
     name: '플랜A',
-    price: '월 150만 원',
-    vatInfo: '(VAT 별도 / 부가세 포함 165만 원)',
-    isPopular: false,
-    ctaText: '스타터 상담하기',
+    price: '월 120만 원',
+    vatInfo: '(VAT 별도 / 부가세 포함 132만 원)',
+    badge: '[STARTER] 부담 제로',
+    ctaText: '상담하기',
     tableRows: [
       { category: '기획', spec: '미포함', isDimmed: true },
       { category: '촬영', spec: '월 1회 (3시간 이내)' },
@@ -833,173 +1004,242 @@ const PRICING_PLANS: PricingPlanData[] = [
   },
   {
     id: 'plan-b',
+    planKey: 'B',
     name: '플랜B',
     price: '월 300만 원',
     vatInfo: '(VAT 별도 / 부가세 포함 330만 원)',
-    isPopular: true,
-    badge: '[BEST] 가장 추천',
-    ctaText: '플랜B로 시작하기 (추천)',
+    badge: '[BEST] 가장 인기',
+    ctaText: '상담하기',
     tableRows: [
       { category: '기획', spec: '전문 맞춤 기획 (월 4회)', isHighlight: true },
       { category: '촬영', spec: '월 2회 (격주 방문)', isHighlight: true },
       { category: '편집 - 롱폼', spec: '월 4편' },
       { category: '편집 - 숏폼', spec: '월 8편 (주 2회 업로드 규격)', isHighlight: true },
       { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
-      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '미제공', isDimmed: true },
+      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '소액 광고 운영', specSub: '(성과보장 X)' },
     ]
   },
   {
     id: 'plan-c',
+    planKey: 'C',
     name: '플랜C',
     price: '월 400만 원',
     vatInfo: '(VAT 별도 / 부가세 포함 440만 원)',
-    isPopular: false,
-    ctaText: '올인원 전담 상담하기',
+    badge: '[PREMIUM] 빠른 성장',
+    ctaText: '상담하기',
     tableRows: [
       { category: '기획', spec: '전문 맞춤 기획 (월 4회)' },
       { category: '촬영', spec: '월 2회 (격주 방문)' },
       { category: '편집 - 롱폼', spec: '월 4편' },
       { category: '편집 - 숏폼', spec: '월 8편 (주 2회 업로드 규격)' },
       { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
-      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '유튜브 타깃 광고 세팅 + 실시간 댓글 모니터링', isHighlight: true },
+      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '성과보장형 광고 + 댓글 최적화', isHighlight: true, isPermanentNeon: true },
     ]
   }
 ];
 
-const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planName: string) => void }) => (
-  <section id="pricing" className="py-24 sm:py-32 px-4 sm:px-6 bg-[#050505] border-t border-white/5 relative">
-    <div className="max-w-7xl mx-auto">
-      {/* Section Header */}
-      <div className="text-center max-w-3xl mx-auto mb-12 md:mb-14">
-        <h2 className="text-4xl md:text-5xl font-bold tracking-tight">
-          <span className="text-white">PRODUCTION </span>
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#22c55e] to-emerald-400">PLANS</span>
-        </h2>
-      </div>
+const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planKey: PlanKey) => void }) => {
+  const [activePlan, setActivePlan] = useState<PlanKey>('B');
 
-      {/* Pricing Cards Grid with Decoy Effect (Plan B Highlight) */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-8 items-stretch mb-16">
-        {PRICING_PLANS.map((plan) => (
+  return (
+    <section id="pricing" className="py-24 sm:py-32 px-4 sm:px-6 bg-[#050505] border-t border-white/5 relative">
+      <div className="max-w-7xl mx-auto">
+        {/* Section Header */}
+        <div className="text-center max-w-3xl mx-auto mb-14 md:mb-16">
+          <h2 className="text-4xl md:text-5xl font-bold tracking-tight">
+            <span className="text-white">PRODUCTION </span>
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#22c55e] to-emerald-400">PLANS</span>
+          </h2>
+        </div>
+
+        {/* Pricing Cards Grid with Interactive Neon Frame & Rising Badge */}
+        <LayoutGroup id="production-plans">
           <div
-            key={plan.id}
-            className={`rounded-3xl p-5 sm:p-7 md:p-8 flex flex-col justify-between transition-all duration-300 ease-out relative select-none sm:select-auto ${
-              plan.isPopular
-                ? 'pricing-card-popular bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] border-[2.5px] border-[#22c55e] shadow-[0_0_40px_rgba(34,197,94,0.28)] ring-1 ring-[#22c55e]/30'
-                : 'pricing-card-standard bg-white/[0.02] border border-white/10 shadow-lg'
-            }`}
+            onMouseLeave={() => setActivePlan('B')}
+            className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-8 items-stretch mb-16"
           >
-            {/* Top-Right Eye-catching BEST Badge for Plan B */}
-            {plan.isPopular && plan.badge && (
-              <div className="absolute -top-3.5 right-5 sm:right-6 px-4 py-1.5 bg-[#22c55e] text-black text-xs font-black rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] tracking-wider flex items-center gap-1.5 z-20 whitespace-nowrap">
-                <Sparkles size={13} className="fill-black text-black" />
-                <span>{plan.badge}</span>
-              </div>
-            )}
+            {PRICING_PLANS.map((plan) => {
+              const isActive = activePlan === plan.planKey;
+              return (
+                <div
+                  key={plan.id}
+                  onMouseEnter={() => setActivePlan(plan.planKey)}
+                  onClick={() => setActivePlan(plan.planKey)}
+                  className={`rounded-3xl p-5 sm:p-7 md:p-8 flex flex-col justify-between transition-all duration-300 ease-out relative select-none sm:select-auto bg-white/[0.02] border ${
+                    isActive ? 'border-transparent' : 'border-white/10 shadow-lg'
+                  }`}
+                >
+                  {/* Active Gradient Surface */}
+                  <div
+                    aria-hidden="true"
+                    className={`absolute inset-0 rounded-3xl bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] transition-opacity duration-300 ease-out pointer-events-none ${
+                      isActive ? 'opacity-100' : 'opacity-0'
+                    }`}
+                  />
 
-            <div>
-              {/* Header Title with vertical accent bar */}
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className={`w-1.5 h-6 rounded-full inline-block ${
-                    plan.isPopular 
-                      ? 'bg-[#22c55e] shadow-[0_0_12px_#22c55e]' 
-                      : 'bg-[#2B6CB0]'
-                  }`} />
-                  <h3 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight whitespace-nowrap">{plan.name}</h3>
-                </div>
-              </div>
+                  {/* Sliding Neon Green Frame Box */}
+                  {isActive && (
+                    <motion.div
+                      layoutId="pricing-neon-frame"
+                      transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                      className="absolute inset-0 rounded-3xl border-[2.5px] border-[#22c55e] shadow-[0_0_40px_rgba(34,197,94,0.3)] ring-1 ring-[#22c55e]/30 pointer-events-none z-10"
+                    />
+                  )}
 
-              {/* Price: Main simplified price + Subtitle VAT detail */}
-              <div className="mb-6 flex flex-col gap-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl md:text-4xl font-black text-white tracking-tight whitespace-nowrap">
-                    {plan.price}
-                  </span>
-                </div>
-                <span className="text-xs sm:text-[13px] font-medium text-white/50 break-keep">
-                  {plan.vatInfo}
-                </span>
-              </div>
+                  {/* Top-Right Rising Badge per Plan */}
+                  <div
+                    className={`absolute -top-3.5 right-5 sm:right-6 px-4 py-1.5 bg-[#22c55e] text-black text-xs font-black rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] tracking-wider flex items-center gap-1.5 z-20 whitespace-nowrap transition-all duration-300 ease-out ${
+                      isActive
+                        ? 'opacity-100 translate-y-0'
+                        : 'opacity-0 translate-y-3 pointer-events-none'
+                    }`}
+                  >
+                    <Sparkles size={13} className="fill-black text-black" />
+                    <span>{plan.badge}</span>
+                  </div>
 
-              {/* Table with full specifications (no empty cells, no hyphens) */}
-              <div className={`overflow-hidden rounded-xl border shadow-inner bg-black/60 mb-6 ${
-                plan.isPopular ? 'border-[#22c55e]/30 shadow-[0_0_20px_rgba(34,197,94,0.1)]' : 'border-white/10'
-              }`}>
-                <table className="w-full text-[11.5px] sm:text-xs md:text-sm border-collapse">
-                  <thead>
-                    <tr className={
-                      plan.isPopular 
-                        ? 'bg-[#0e3b23] text-[#22c55e] text-center font-bold border-b border-[#22c55e]/30' 
-                        : 'bg-white/10 text-white/90 text-center font-bold border-b border-white/10'
-                    }>
-                      <th className="py-2.5 px-2.5 sm:px-3 border-r border-white/10 w-[36%] sm:w-[38%] text-center font-bold whitespace-nowrap">구분</th>
-                      <th className="py-2.5 px-2.5 sm:px-3 w-[64%] sm:w-[62%] text-center font-bold whitespace-nowrap">상세 스펙</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/10">
-                    {plan.tableRows.map((row, rIdx) => (
-                      <tr key={rIdx} className="hover:bg-white/[0.02] transition-colors">
-                        {/* 구분 컬럼 */}
-                        <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center align-middle font-semibold text-white/90 border-r border-white/10 bg-white/[0.015] break-keep">
-                          <div className="text-[11.5px] sm:text-xs md:text-sm font-semibold text-white/95 whitespace-nowrap">{row.category}</div>
-                          {row.categoryDetail && (
-                            <div className="text-[10px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
-                              {row.categoryDetail}
-                            </div>
-                          )}
-                        </td>
-                        {/* 상세 스펙 컬럼 */}
-                        <td className="py-2.5 sm:py-3 px-2.5 sm:px-3 text-center align-middle break-keep">
-                          <span
-                            className={`text-[11.5px] sm:text-xs md:text-sm leading-snug font-medium break-keep ${
-                              row.isDimmed
-                                ? 'text-white/30'
-                                : plan.isPopular && row.isHighlight
-                                ? 'text-[#22c55e] font-semibold'
-                                : row.isHighlight
-                                ? 'text-emerald-300 font-semibold'
-                                : 'text-white/90'
+                  <div className="relative z-10">
+                    {/* Header Title with vertical accent bar */}
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-1.5 h-6 rounded-full inline-block transition-all duration-300 ${
+                            isActive
+                              ? 'bg-[#22c55e] shadow-[0_0_12px_#22c55e]'
+                              : 'bg-[#2B6CB0]'
+                          }`}
+                        />
+                        <h3 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight whitespace-nowrap">{plan.name}</h3>
+                      </div>
+                    </div>
+
+                    {/* Price: Main simplified price + Subtitle VAT detail */}
+                    <div className="mb-6 flex flex-col gap-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl md:text-4xl font-black text-white tracking-tight whitespace-nowrap">
+                          {plan.price}
+                        </span>
+                      </div>
+                      <span className="text-xs sm:text-[13px] font-medium text-white/50 break-keep">
+                        {plan.vatInfo}
+                      </span>
+                    </div>
+
+                    {/* Table with full specifications */}
+                    <div
+                      className={`overflow-hidden rounded-xl border shadow-inner bg-black/60 mb-6 transition-all duration-300 ${
+                        isActive ? 'border-[#22c55e]/30 shadow-[0_0_20px_rgba(34,197,94,0.1)]' : 'border-white/10'
+                      }`}
+                    >
+                      <table className="w-full text-[11.5px] sm:text-xs md:text-sm border-collapse">
+                        <thead>
+                          <tr
+                            className={`text-center font-bold border-b transition-colors duration-300 ${
+                              isActive
+                                ? 'bg-[#0e3b23] text-[#22c55e] border-[#22c55e]/30'
+                                : 'bg-white/10 text-white/90 border-white/10'
                             }`}
                           >
-                            {row.spec}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                            <th className="py-2.5 px-2.5 sm:px-3 border-r border-white/10 w-[36%] sm:w-[38%] text-center font-bold whitespace-nowrap">구분</th>
+                            <th className="py-2.5 px-2.5 sm:px-3 w-[64%] sm:w-[62%] text-center font-bold whitespace-nowrap">상세 스펙</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/10">
+                          {plan.tableRows.map((row, rIdx) => (
+                            <tr key={rIdx} className="hover:bg-white/[0.02] transition-colors">
+                              {/* 구분 컬럼 */}
+                              <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center align-middle font-semibold text-white/90 border-r border-white/10 bg-white/[0.015] break-keep">
+                                <div className="text-[11.5px] sm:text-xs md:text-sm font-semibold text-white/95 whitespace-nowrap">{row.category}</div>
+                                {row.categoryDetail && (
+                                  <div className="text-[10px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
+                                    {row.categoryDetail}
+                                  </div>
+                                )}
+                              </td>
+                              {/* 상세 스펙 컬럼 */}
+                              <td className="py-2.5 sm:py-3 px-2.5 sm:px-3 text-center align-middle break-keep">
+                                <span
+                                  className={`text-[11.5px] sm:text-xs md:text-sm leading-snug font-medium break-keep transition-colors duration-300 ${
+                                    row.isDimmed
+                                      ? 'text-white/30'
+                                      : row.isPermanentNeon
+                                      ? 'text-[#22c55e] font-semibold'
+                                      : isActive && row.isHighlight
+                                      ? 'text-[#22c55e] font-semibold'
+                                      : row.isHighlight
+                                      ? 'text-emerald-300 font-semibold'
+                                      : 'text-white/90'
+                                  }`}
+                                >
+                                  {row.spec}
+                                </span>
+                                {row.specSub && (
+                                  <span className="block text-[10.5px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
+                                    {row.specSub}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
 
-            {/* CTA Button: Plan B highlighted in neon green, Plan A & C dark gray */}
-            <button
-              onClick={() => onSelectPlan(plan.name)}
-              className={`w-full py-3.5 sm:py-4 rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer mt-2 whitespace-nowrap ${
-                plan.isPopular
-                  ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.02] active:scale-95'
-                  : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
-              }`}
-            >
-              <span>{plan.ctaText}</span>
-              <ArrowRight size={17} className={plan.isPopular ? 'text-black stroke-[2.5]' : 'text-white/80'} />
-            </button>
+                  {/* CTA Button */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActivePlan(plan.planKey);
+                      onSelectPlan(plan.planKey);
+                    }}
+                    className={`relative z-10 w-full py-3.5 sm:py-4 rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer mt-2 whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.02] active:scale-95'
+                        : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
+                    }`}
+                  >
+                    <span>{plan.ctaText}</span>
+                    <ArrowRight size={17} className={isActive ? 'text-black stroke-[2.5]' : 'text-white/80'} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </LayoutGroup>
 
-      {/* Footer Notes */}
-      <div className="mt-8 text-center text-xs text-white/35 max-w-xl mx-auto leading-relaxed">
-        * 모든 플랜 금액은 VAT 별도 표기 및 부가세 포함 금액이 병기되어 있으며, 클라이언트의 업종 및 촬영 성격에 따라 맞춤 구성 조율이 가능합니다.
+        {/* Footer Notes */}
+        <div className="mt-8 text-center text-xs text-white/35 max-w-xl mx-auto leading-relaxed">
+          * 모든 플랜 금액은 VAT 별도 표기 및 부가세 포함 금액이 병기되어 있으며, 클라이언트의 업종 및 촬영 성격에 따라 맞춤 구성 조율이 가능합니다.
+        </div>
       </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};
 
-const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; initialMessage?: string | null }) => {
+const CONTACT_PACKAGE_MAP: Record<PlanKey, string> = {
+  A: 'Plan A (롱폼 2 · 숏폼 4)',
+  B: 'Plan B (롱폼 4 · 숏폼 8 · 소액 광고)',
+  C: 'Plan C (롱폼 4 · 숏폼 8 · 성과보장형 광고)',
+};
+
+const CONTACT_PACKAGE_OPTIONS = [
+  CONTACT_PACKAGE_MAP.A,
+  CONTACT_PACKAGE_MAP.B,
+  CONTACT_PACKAGE_MAP.C,
+  '아직 미정(상담 후 맞춤 제안)',
+];
+
+const ContactSection = ({
+  settings,
+  selectedPlanTrigger,
+}: {
+  settings: SiteSettings;
+  selectedPlanTrigger?: { planKey: PlanKey; nonce: number } | null;
+}) => {
   const [hospitalName, setHospitalName] = useState('');
   const [selectedPackages, setSelectedPackages] = useState<string[]>([]);
-  const [isOtherChecked, setIsOtherChecked] = useState(false);
-  const [otherPackage, setOtherPackage] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [phone1, setPhone1] = useState('010');
   const [phone2, setPhone2] = useState('');
@@ -1013,16 +1253,10 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
   const phone3Ref = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (initialMessage) {
-      if (initialMessage.includes('플랜A') || initialMessage.includes('Plan A') || initialMessage.includes('스타터')) {
-        setSelectedPackages(['Plan A (롱폼2, 숏폼4) - 165만 원']);
-      } else if (initialMessage.includes('플랜B') || initialMessage.includes('Plan B')) {
-        setSelectedPackages(['Plan B (롱폼4, 숏폼8) - 330만 원']);
-      } else if (initialMessage.includes('플랜C') || initialMessage.includes('Plan C') || initialMessage.includes('프리미엄')) {
-        setSelectedPackages(['Plan C (롱폼4, 숏폼8, 광고 운영) - 440만 원']);
-      }
+    if (selectedPlanTrigger) {
+      setSelectedPackages([CONTACT_PACKAGE_MAP[selectedPlanTrigger.planKey]]);
     }
-  }, [initialMessage]);
+  }, [selectedPlanTrigger]);
 
   const togglePackage = (pkg: string) => {
     setSelectedPackages(prev => 
@@ -1033,13 +1267,7 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     if (!hospitalName.trim()) {
       e.preventDefault();
-      alert('병원명을 입력해주세요.');
-      return;
-    }
-    const hasPackage = selectedPackages.length > 0 || (isOtherChecked && otherPackage.trim().length > 0);
-    if (!hasPackage) {
-      e.preventDefault();
-      alert('희망패키지를 하나 이상 선택해주세요.');
+      alert('병원명 / 기업명을 입력해주세요.');
       return;
     }
     if (!contactPerson.trim()) {
@@ -1059,45 +1287,20 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
     }
   };
 
-  const combinedPackages = [
-    ...selectedPackages,
-    isOtherChecked && otherPackage.trim() ? `기타: ${otherPackage.trim()}` : (isOtherChecked ? '기타' : '')
-  ].filter(Boolean).join(', ');
+  const combinedPackages = selectedPackages.join(', ');
 
   return (
-    <section id="contact" className="py-32 px-6 bg-black">
-      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-16 lg:gap-20 items-start">
-        {/* Left Side: Text & Info */}
-        <div className="lg:w-5/12 flex flex-col justify-between space-y-12 lg:sticky lg:top-32">
-          <div>
-            <h2 className="text-4xl md:text-5xl font-bold leading-tight">
-              프로젝트를 함께<br />시작해볼까요?
-            </h2>
-          </div>
-
-          <div className="space-y-6">
-            <div className="flex items-center gap-6">
-              <div className="w-12 h-12 rounded-2xl bg-[#0A5C36]/20 border border-[#0A5C36]/30 flex items-center justify-center text-[#0A5C36]">
-                <Mail size={24} />
-              </div>
-              <div>
-                <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1">Email</p>
-                <p className="text-lg font-medium">{settings.contact_email}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-6">
-              <div className="w-12 h-12 rounded-2xl bg-[#0A5C36]/20 border border-[#0A5C36]/30 flex items-center justify-center text-[#0A5C36]">
-                <Smartphone size={24} />
-              </div>
-              <div>
-                <p className="text-[10px] font-bold text-white/30 uppercase tracking-[0.2em] mb-1">Phone</p>
-                <p className="text-lg font-medium">{settings.contact_phone}</p>
-              </div>
-            </div>
-          </div>
+    <section id="contact" className="py-24 sm:py-32 px-6 bg-black">
+      <div className="max-w-7xl mx-auto flex flex-col lg:flex-row gap-12 lg:gap-20 items-start">
+        {/* Left Side: Editorial Title Anchor */}
+        <div className="lg:w-5/12 lg:sticky lg:top-36 pt-1">
+          <div className="w-12 h-1 bg-[#22c55e] rounded-full mb-6 shadow-[0_0_12px_rgba(34,197,94,0.5)]" />
+          <h2 className="text-4xl md:text-5xl font-bold leading-tight tracking-tight break-keep">
+            프로젝트를 함께<br />시작해볼까요?
+          </h2>
         </div>
 
-        {/* Right Side: Exact Form from Attached Image */}
+        {/* Right Side: Lead Capture Form */}
         <div className="lg:w-7/12 w-full">
           <form 
             action="https://formspree.io/f/mojkjdwq" 
@@ -1106,7 +1309,7 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
             className="space-y-7"
           >
             {/* Hidden inputs to format Formspree email submission cleanly */}
-            <input type="hidden" name="병원명" value={hospitalName} />
+            <input type="hidden" name="병원명 / 기업명" value={hospitalName} />
             <input type="hidden" name="희망패키지" value={combinedPackages} />
             <input type="hidden" name="담당자 성함" value={contactPerson} />
             <input type="hidden" name="연락처" value={`${phone1}-${phone2}-${phone3}`} />
@@ -1114,10 +1317,10 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
             <input type="hidden" name="남기고 싶은 메모" value={memo} />
             <input type="hidden" name="개인정보수집 동의" value={privacyAgreed ? '동의함' : '미동의'} />
 
-            {/* 1. 병원명 • */}
+            {/* 1. 병원명 / 기업명 • */}
             <div className="space-y-2">
               <label className="text-[15px] font-medium text-white flex items-center">
-                병원명 <span className="text-[#E05656] ml-1 text-sm font-bold">•</span>
+                병원명 / 기업명 <span className="text-[#E05656] ml-1 text-sm font-bold">•</span>
               </label>
               <input 
                 type="text" 
@@ -1129,17 +1332,13 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
               />
             </div>
 
-            {/* 2. 희망패키지 • */}
+            {/* 2. 희망패키지 (선택) */}
             <div className="space-y-3">
               <label className="text-[15px] font-medium text-white flex items-center">
-                희망패키지 <span className="text-[#E05656] ml-1 text-sm font-bold">•</span>
+                희망패키지 <span className="text-white/45 ml-1.5 text-xs font-normal">(선택)</span>
               </label>
               <div className="space-y-3 pt-0.5">
-                {[
-                  'Plan A (롱폼2, 숏폼4) - 165만 원',
-                  'Plan B (롱폼4, 숏폼8) - 330만 원',
-                  'Plan C (롱폼4, 숏폼8, 광고 운영) - 440만 원',
-                ].map((pkg) => {
+                {CONTACT_PACKAGE_OPTIONS.map((pkg) => {
                   const isChecked = selectedPackages.includes(pkg);
                   return (
                     <div 
@@ -1148,41 +1347,14 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
                       className="flex items-center gap-3 cursor-pointer select-none text-[15px] text-white font-medium group"
                     >
                       <div className={`w-[22px] h-[22px] rounded-[5px] border flex items-center justify-center transition-colors flex-shrink-0 ${
-                        isChecked ? 'bg-white border-white text-black' : 'border-white/40 bg-transparent group-hover:border-white'
+                        isChecked ? 'bg-[#22c55e] border-[#22c55e] text-black' : 'border-white/40 bg-transparent group-hover:border-white'
                       }`}>
                         {isChecked && <Check size={14} className="stroke-[3]" />}
                       </div>
-                      <span>{pkg}</span>
+                      <span className="break-keep">{pkg}</span>
                     </div>
                   );
                 })}
-
-                {/* 기타: + 직접입력 box */}
-                <div className="space-y-2 pt-0.5">
-                  <div 
-                    onClick={() => setIsOtherChecked(!isOtherChecked)}
-                    className="flex items-center gap-3 cursor-pointer select-none text-[15px] text-white font-medium group"
-                  >
-                    <div className={`w-[22px] h-[22px] rounded-[5px] border flex items-center justify-center transition-colors flex-shrink-0 ${
-                      isOtherChecked ? 'bg-white border-white text-black' : 'border-white/40 bg-transparent group-hover:border-white'
-                    }`}>
-                      {isOtherChecked && <Check size={14} className="stroke-[3]" />}
-                    </div>
-                    <span>기타:</span>
-                  </div>
-                  <div className="pl-[34px]">
-                    <input 
-                      type="text"
-                      placeholder="직접입력"
-                      value={otherPackage}
-                      onChange={(e) => {
-                        setOtherPackage(e.target.value);
-                        if (!isOtherChecked && e.target.value) setIsOtherChecked(true);
-                      }}
-                      className="w-full max-w-[340px] bg-black border border-white/20 rounded-md px-4 py-2.5 text-white text-sm focus:border-white outline-none transition-colors placeholder:text-white/30"
-                    />
-                  </div>
-                </div>
               </div>
             </div>
 
@@ -1284,7 +1456,7 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
                 <div 
                   onClick={() => setPrivacyAgreed(!privacyAgreed)}
                   className={`w-[22px] h-[22px] rounded-[5px] border flex items-center justify-center transition-colors cursor-pointer flex-shrink-0 ${
-                    privacyAgreed ? 'bg-white border-white text-black' : 'border-white/40 bg-transparent hover:border-white'
+                    privacyAgreed ? 'bg-[#22c55e] border-[#22c55e] text-black' : 'border-white/40 bg-transparent hover:border-white'
                   }`}
                 >
                   {privacyAgreed && <Check size={14} className="stroke-[3]" />}
@@ -1303,13 +1475,13 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
               </div>
             </div>
 
-            {/* 8. 작성 버튼 (Centered submit button) */}
+            {/* 8. CTA 제출 버튼 */}
             <div className="pt-6 flex justify-center">
               <button 
                 type="submit"
-                className="w-48 sm:w-56 py-3 bg-black border border-white text-white text-sm font-medium tracking-wider hover:bg-white hover:text-black transition-colors duration-200 cursor-pointer"
+                className="w-full sm:w-auto sm:min-w-[300px] px-8 py-4 rounded-2xl bg-[#22c55e] hover:bg-[#4ade80] text-black font-extrabold text-sm sm:text-base tracking-tight shadow-[0_0_25px_rgba(34,197,94,0.4)] hover:shadow-[0_0_38px_rgba(34,197,94,0.65)] hover:scale-[1.01] active:scale-[0.98] transition-all duration-200 cursor-pointer flex items-center justify-center whitespace-nowrap"
               >
-                작성
+                무료 상담 및 견적 신청하기 →
               </button>
             </div>
           </form>
@@ -1337,8 +1509,8 @@ const ContactSection = ({ settings, initialMessage }: { settings: SiteSettings; 
               </button>
             </div>
             <div className="text-xs text-white/70 space-y-2.5 leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
-              <p><strong>1. 수집 항목:</strong> 병원명, 희망 패키지, 담당자 성함, 연락처, 희망 영상 스타일, 메모</p>
-              <p><strong>2. 수집 목적:</strong> 병원 유튜브 채널 맞춤 견적 산정 및 상담 연락</p>
+              <p><strong>1. 수집 항목:</strong> 병원명 / 기업명, 희망 패키지, 담당자 성함, 연락처, 희망 영상 스타일, 메모</p>
+              <p><strong>2. 수집 목적:</strong> 유튜브 채널 맞춤 견적 산정 및 상담 연락</p>
               <p><strong>3. 보유 기간:</strong> 문의 접수일로부터 1년간 보관 후 지체 없이 안전하게 파기</p>
               <p><strong>4. 동의 거부권:</strong> 개인정보 수집 및 이용 동의를 거부하실 수 있으나, 미동의 시 상담 및 견적 안내가 제한될 수 있습니다.</p>
             </div>
@@ -1385,11 +1557,7 @@ const Footer = ({
   return (
     <footer className="py-20 px-6 border-t border-white/10">
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start gap-12">
-        <div>
-          <p className="text-white/40 max-w-sm mb-8 leading-relaxed">
-            우리는 단순한 영상 제작을 넘어, 브랜드의 본질을 담아내는 시각적 예술을 지향합니다.
-          </p>
-        </div>
+        <div className="hidden md:block" aria-hidden="true" />
         <div className="grid grid-cols-1 gap-16">
           <div>
             <h4 
@@ -1403,12 +1571,21 @@ const Footer = ({
               <li>상호명 : {settings.company_name || '제로원프로덕션'}</li>
               <li>대표자 : {settings.representative || '유한슬'}</li>
               <li>사업자번호 : {settings.business_number || '574-78-00188'}</li>
+              <li>
+                이메일 :{' '}
+                <a
+                  href="mailto:zeroonepro0207@gmail.com"
+                  className="hover:text-white transition-colors underline-offset-4 hover:underline"
+                >
+                  zeroonepro0207@gmail.com
+                </a>
+              </li>
             </ul>
           </div>
         </div>
       </div>
       <div className="max-w-7xl mx-auto mt-20 pt-8 border-t border-white/5 text-center text-[10px] text-white/20 tracking-widest">
-        © 2024 ZERO ONE PRODUCTION. ALL RIGHTS RESERVED.
+        © 2026 ZERO ONE PRODUCTION. ALL RIGHTS RESERVED.
       </div>
     </footer>
   );
@@ -2430,7 +2607,7 @@ const AdminDashboard = ({
 export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<{ planKey: PlanKey; nonce: number } | null>(null);
   const [settings, setSettings] = useState<SiteSettings>({
     site_name: "제로원프로덕션",
     company_name: "제로원프로덕션",
@@ -2689,7 +2866,8 @@ export default function App() {
           ) : (
             <>
               <Hero settings={settings} />
-              <section id="services" className="py-24 sm:py-32 px-4 sm:px-6 border-y border-white/5">
+              <TrackRecordSection />
+              <section id="services" className="pt-16 pb-24 sm:pt-20 sm:pb-32 px-4 sm:px-6 border-b border-white/5">
                 <div className="max-w-7xl mx-auto">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-7 lg:gap-8">
                     {[
@@ -2704,8 +2882,8 @@ export default function App() {
                         num: '02',
                         icon: Building2,
                         title: '기관·기업 유튜브',
-                        description: '브랜드의 가치를 시각적으로 극대화하는 시네마틱 홍보 영상을 제작합니다. 전문성과 신뢰를 담은 최상의 결과물을 보장합니다.',
-                        tags: ['#시네마틱연출', '#브랜드필름', '#4K고화질촬영'],
+                        description: '브랜드와 기관의 메시지를 신뢰감 있게 전달하는 맞춤형 유튜브 채널을 기획부터 촬영·편집까지 운영합니다. 타깃에 최적화된 고퀄리티 콘텐츠로 브랜드 가치를 극대화합니다.',
+                        tags: ['#채널기획·운영', '#기업브랜딩', '#4K고화질촬영'],
                       },
                       {
                         num: '03',
@@ -2762,8 +2940,8 @@ export default function App() {
                 </div>
               </section>
               <PortfolioGrid portfolios={portfolios} settings={settings} />
-              <PricingSection onSelectPlan={(plan) => {
-                setSelectedPlan(plan);
+              <PricingSection onSelectPlan={(planKey) => {
+                setSelectedPlan({ planKey, nonce: Date.now() });
                 setTimeout(() => {
                   const element = document.getElementById('contact');
                   if (element) {
@@ -2771,7 +2949,7 @@ export default function App() {
                   }
                 }, 50);
               }} />
-              <ContactSection settings={settings} initialMessage={selectedPlan} />
+              <ContactSection settings={settings} selectedPlanTrigger={selectedPlan} />
             </>
           )}
         </main>
