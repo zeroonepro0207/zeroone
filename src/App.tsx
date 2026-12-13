@@ -962,117 +962,132 @@ const PortfolioGrid = ({ portfolios, settings }: { portfolios: Portfolio[], sett
 };
 
 type PlanKey = 'A' | 'B' | 'C';
-
-interface PlanTableRow {
-  category: string;
-  categoryDetail?: string;
-  spec: string;
-  specSub?: string;
-  isHighlight?: boolean;
-  isPermanentNeon?: boolean;
-  isDimmed?: boolean;
-}
+type PlanName = 'Plan A' | 'Plan B' | 'Plan C';
 
 interface PricingPlanData {
   id: string;
   planKey: PlanKey;
-  name: string;
+  name: PlanName;
   price: string;
   vatInfo: string;
   badge: string;
+  tagline: string;
+  highlights: string[];
   ctaText: string;
-  tableRows: PlanTableRow[];
 }
 
 const PRICING_PLANS: PricingPlanData[] = [
   {
     id: 'plan-a',
     planKey: 'A',
-    name: '플랜A',
-    price: '월 120만 원',
-    vatInfo: '(VAT 별도 / 부가세 포함 132만 원)',
+    name: 'Plan A',
+    price: '월 160만 원~',
+    vatInfo: 'VAT 별도 · 포함 176만 원',
     badge: '[STARTER] 부담 제로',
+    tagline: '주제만 준비되면 바로 시작하는 제작 집중 패키지',
+    highlights: [
+      '현장 촬영 및 디렉팅',
+      '롱폼·숏폼 편집 제작',
+      '채널 세팅 및 정기 업로드',
+    ],
     ctaText: '상담하기',
-    tableRows: [
-      { category: '기획', spec: '미포함', isDimmed: true },
-      { category: '촬영', spec: '월 1회 (3시간 이내)' },
-      { category: '편집 - 롱폼', spec: '월 2편 (7분 내외)' },
-      { category: '편집 - 숏폼', spec: '월 4편 (본편 기반 발췌)' },
-      { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
-      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '미제공', isDimmed: true },
-    ]
   },
   {
     id: 'plan-b',
     planKey: 'B',
-    name: '플랜B',
-    price: '월 300만 원',
-    vatInfo: '(VAT 별도 / 부가세 포함 330만 원)',
+    name: 'Plan B',
+    price: '월 300만 원~',
+    vatInfo: 'VAT 별도 · 포함 330만 원',
     badge: '[BEST] 가장 인기',
+    tagline: '기획부터 제작·초기 확산까지 전담하는 성장 패키지',
+    highlights: [
+      '맞춤 기획',
+      '촬영·제작 물량 2배 확대',
+      '초기 확산 광고 운영',
+      '채널 관리 및 데이터 분석',
+    ],
     ctaText: '상담하기',
-    tableRows: [
-      { category: '기획', spec: '전문 맞춤 기획 (월 4회)', isHighlight: true },
-      { category: '촬영', spec: '월 2회 (격주 방문)', isHighlight: true },
-      { category: '편집 - 롱폼', spec: '월 4편' },
-      { category: '편집 - 숏폼', spec: '월 8편 (주 2회 업로드 규격)', isHighlight: true },
-      { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
-      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '소액 광고 운영', specSub: '(성과보장 X)' },
-    ]
   },
   {
     id: 'plan-c',
     planKey: 'C',
-    name: '플랜C',
-    price: '월 400만 원',
-    vatInfo: '(VAT 별도 / 부가세 포함 440만 원)',
+    name: 'Plan C',
+    price: '월 450만 원~',
+    vatInfo: 'VAT 별도 · 포함 495만 원',
     badge: '[PREMIUM] 빠른 성장',
+    tagline: '조회수 보장 광고로 유입을 극대화하는 올인원 패키지',
+    highlights: [
+      'Plan B 전 항목 포함',
+      '조회수 성과보장형 광고 집행',
+      '댓글·반응 최적화 운영',
+      '월간 성과 리포트 및 피드백',
+    ],
     ctaText: '상담하기',
-    tableRows: [
-      { category: '기획', spec: '전문 맞춤 기획 (월 4회)' },
-      { category: '촬영', spec: '월 2회 (격주 방문)' },
-      { category: '편집 - 롱폼', spec: '월 4편' },
-      { category: '편집 - 숏폼', spec: '월 8편 (주 2회 업로드 규격)' },
-      { category: '채널 관리', categoryDetail: '업로드 대행 / 채널 아트 제작', spec: '기본 포함' },
-      { category: '광고 운영', categoryDetail: '조회수 및 댓글', spec: '성과보장형 광고 + 댓글 최적화', isHighlight: true, isPermanentNeon: true },
-    ]
   }
 ];
 
 const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planKey: PlanKey) => void }) => {
-  const [activePlan, setActivePlan] = useState<PlanKey>('B');
+  const [activePlan, setActivePlan] = useState<PlanName>('Plan B');
+  const [expandedPlan, setExpandedPlan] = useState<PlanName | null>(null);
+  const lastSelectedPlanRef = useRef<PlanName>('Plan B');
+
+  const handleCardClick = (planName: PlanName) => {
+    lastSelectedPlanRef.current = planName;
+    setActivePlan(planName);
+    setExpandedPlan((prev) => (prev === planName ? null : planName));
+  };
 
   return (
-    <section id="pricing" className="py-24 sm:py-32 px-4 sm:px-6 bg-[#050505] border-t border-white/5 relative">
+    <section id="pricing" className="py-16 sm:py-24 lg:py-32 px-4 sm:px-6 bg-[#050505] border-t border-white/5 relative">
       <div className="max-w-7xl mx-auto">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-14 md:mb-16">
-          <h2 className="text-4xl md:text-5xl font-bold tracking-tight">
+        <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-12 lg:mb-14">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight">
             <span className="text-white">PRODUCTION </span>
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#22c55e] to-emerald-400">PLANS</span>
           </h2>
         </div>
 
-        {/* Pricing Cards Grid with Interactive Neon Frame & Rising Badge */}
+        {/* Pricing Cards Grid: items-start keeps collapsed cards slim on desktop */}
         <LayoutGroup id="production-plans">
           <div
-            onMouseLeave={() => setActivePlan('B')}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-8 items-stretch mb-16"
+            onMouseLeave={() => {
+              if (expandedPlan === null) {
+                setActivePlan(lastSelectedPlanRef.current);
+              }
+            }}
+            className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6 xl:gap-7 items-start mb-8 sm:mb-10"
           >
             {PRICING_PLANS.map((plan) => {
-              const isActive = activePlan === plan.planKey;
+              const isActive = activePlan === plan.name;
+              const isExpanded = expandedPlan === plan.name;
+
               return (
                 <div
                   key={plan.id}
-                  onMouseEnter={() => setActivePlan(plan.planKey)}
-                  onClick={() => setActivePlan(plan.planKey)}
-                  className={`rounded-3xl p-5 sm:p-7 md:p-8 flex flex-col justify-between transition-all duration-300 ease-out relative select-none sm:select-auto bg-white/[0.02] border ${
-                    isActive ? 'border-transparent' : 'border-white/10 shadow-lg'
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  onMouseEnter={() => {
+                    if (expandedPlan === null) {
+                      setActivePlan(plan.name);
+                    }
+                  }}
+                  onClick={() => handleCardClick(plan.name)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCardClick(plan.name);
+                    }
+                  }}
+                  className={`group rounded-2xl sm:rounded-3xl px-4 py-4 sm:p-6 lg:p-5 xl:p-7 flex flex-col transition-colors duration-300 ease-out relative select-none sm:select-auto bg-white/[0.025] border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22c55e] ${
+                    isActive ? 'border-transparent' : 'border-white/10 shadow-lg hover:border-white/20'
                   }`}
                 >
                   {/* Active Gradient Surface */}
                   <div
                     aria-hidden="true"
-                    className={`absolute inset-0 rounded-3xl bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] transition-opacity duration-300 ease-out pointer-events-none ${
+                    className={`absolute inset-0 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#22c55e]/15 via-[#0c140e] to-[#060606] transition-opacity duration-300 ease-out pointer-events-none ${
                       isActive ? 'opacity-100' : 'opacity-0'
                     }`}
                   />
@@ -1082,136 +1097,136 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planKey: PlanKey) => 
                     <motion.div
                       layoutId="pricing-neon-frame"
                       transition={{ type: 'spring', stiffness: 320, damping: 30 }}
-                      className="absolute inset-0 rounded-3xl border-[2.5px] border-[#22c55e] shadow-[0_0_40px_rgba(34,197,94,0.3)] ring-1 ring-[#22c55e]/30 pointer-events-none z-10"
+                      className="absolute inset-0 rounded-2xl sm:rounded-3xl border-[2px] sm:border-[2.5px] border-[#22c55e] shadow-[0_0_32px_rgba(34,197,94,0.28)] ring-1 ring-[#22c55e]/30 pointer-events-none z-10"
                     />
                   )}
 
                   {/* Top-Right Rising Badge per Plan */}
                   <div
-                    className={`absolute -top-3.5 right-5 sm:right-6 px-4 py-1.5 bg-[#22c55e] text-black text-xs font-black rounded-full shadow-[0_0_20px_rgba(34,197,94,0.6)] tracking-wider flex items-center gap-1.5 z-20 whitespace-nowrap transition-all duration-300 ease-out ${
+                    className={`absolute -top-3 right-4 sm:right-6 px-3 py-1 sm:px-3.5 sm:py-1.5 bg-[#22c55e] text-black text-[10.5px] sm:text-xs font-black rounded-full shadow-[0_0_18px_rgba(34,197,94,0.55)] tracking-wider flex items-center gap-1 z-20 whitespace-nowrap transition-all duration-300 ease-out ${
                       isActive
                         ? 'opacity-100 translate-y-0'
                         : 'opacity-0 translate-y-3 pointer-events-none'
                     }`}
                   >
-                    <Sparkles size={13} className="fill-black text-black" />
+                    <Sparkles size={12} className="fill-black text-black" />
                     <span>{plan.badge}</span>
                   </div>
 
-                  <div className="relative z-10">
-                    {/* Header Title with vertical accent bar */}
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-2.5">
+                  {/* Compact Always-Visible Header & Price Summary */}
+                  <div className="relative z-10 flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
                         <span
-                          className={`w-1.5 h-6 rounded-full inline-block transition-all duration-300 ${
+                          className={`w-1.5 h-5 rounded-full inline-block transition-all duration-300 ${
                             isActive
                               ? 'bg-[#22c55e] shadow-[0_0_12px_#22c55e]'
                               : 'bg-[#2B6CB0]'
                           }`}
                         />
-                        <h3 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight whitespace-nowrap">{plan.name}</h3>
+                        <h3 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight whitespace-nowrap">
+                          {plan.name}
+                        </h3>
                       </div>
-                    </div>
 
-                    {/* Price: Main simplified price + Subtitle VAT detail */}
-                    <div className="mb-6 flex flex-col gap-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-3xl md:text-4xl font-black text-white tracking-tight whitespace-nowrap">
+                      <div className="flex flex-col gap-0.5 pl-3.5">
+                        <span className="text-[22px] min-[375px]:text-2xl sm:text-3xl lg:text-[22px] xl:text-[28px] font-black text-white tracking-tight whitespace-nowrap leading-tight">
                           {plan.price}
                         </span>
+                        <span className="text-[11px] sm:text-xs font-medium text-white/50 whitespace-nowrap">
+                          {plan.vatInfo}
+                        </span>
                       </div>
-                      <span className="text-xs sm:text-[13px] font-medium text-white/50 break-keep">
-                        {plan.vatInfo}
-                      </span>
                     </div>
 
-                    {/* Table with full specifications */}
+                    {/* Expand / Collapse Toggle Indicator */}
                     <div
-                      className={`overflow-hidden rounded-xl border shadow-inner bg-black/60 mb-6 transition-all duration-300 ${
-                        isActive ? 'border-[#22c55e]/30 shadow-[0_0_20px_rgba(34,197,94,0.1)]' : 'border-white/10'
+                      className={`shrink-0 flex items-center gap-1 text-xs sm:text-[13px] px-2.5 py-1.5 rounded-full border transition-all duration-300 whitespace-nowrap ${
+                        isExpanded
+                          ? 'text-white/80 border-white/15 bg-white/5'
+                          : isActive
+                          ? 'text-[#22c55e] font-bold border-[#22c55e]/40 bg-[#22c55e]/10 shadow-[0_0_14px_rgba(34,197,94,0.22)]'
+                          : 'text-white/55 font-medium border-white/10 bg-white/[0.03] group-hover:text-white/85 group-hover:border-white/20'
                       }`}
                     >
-                      <table className="w-full text-[11.5px] sm:text-xs md:text-sm border-collapse">
-                        <thead>
-                          <tr
-                            className={`text-center font-bold border-b transition-colors duration-300 ${
-                              isActive
-                                ? 'bg-[#0e3b23] text-[#22c55e] border-[#22c55e]/30'
-                                : 'bg-white/10 text-white/90 border-white/10'
-                            }`}
-                          >
-                            <th className="py-2.5 px-2.5 sm:px-3 border-r border-white/10 w-[36%] sm:w-[38%] text-center font-bold whitespace-nowrap">구분</th>
-                            <th className="py-2.5 px-2.5 sm:px-3 w-[64%] sm:w-[62%] text-center font-bold whitespace-nowrap">상세 스펙</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/10">
-                          {plan.tableRows.map((row, rIdx) => (
-                            <tr key={rIdx} className="hover:bg-white/[0.02] transition-colors">
-                              {/* 구분 컬럼 */}
-                              <td className="py-2.5 sm:py-3 px-2 sm:px-3 text-center align-middle font-semibold text-white/90 border-r border-white/10 bg-white/[0.015] break-keep">
-                                <div className="text-[11.5px] sm:text-xs md:text-sm font-semibold text-white/95 whitespace-nowrap">{row.category}</div>
-                                {row.categoryDetail && (
-                                  <div className="text-[10px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
-                                    {row.categoryDetail}
-                                  </div>
-                                )}
-                              </td>
-                              {/* 상세 스펙 컬럼 */}
-                              <td className="py-2.5 sm:py-3 px-2.5 sm:px-3 text-center align-middle break-keep">
-                                <span
-                                  className={`text-[11.5px] sm:text-xs md:text-sm leading-snug font-medium break-keep transition-colors duration-300 ${
-                                    row.isDimmed
-                                      ? 'text-white/30'
-                                      : row.isPermanentNeon
-                                      ? 'text-[#22c55e] font-semibold'
-                                      : isActive && row.isHighlight
-                                      ? 'text-[#22c55e] font-semibold'
-                                      : row.isHighlight
-                                      ? 'text-emerald-300 font-semibold'
-                                      : 'text-white/90'
-                                  }`}
-                                >
-                                  {row.spec}
-                                </span>
-                                {row.specSub && (
-                                  <span className="block text-[10.5px] sm:text-[11px] text-white/45 font-normal mt-0.5 leading-tight break-keep">
-                                    {row.specSub}
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      <span>{isExpanded ? '접기' : '펼쳐보기'}</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-300 ease-out ${
+                          isExpanded ? 'rotate-180' : 'rotate-0'
+                        }`}
+                      />
                     </div>
                   </div>
 
-                  {/* CTA Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActivePlan(plan.planKey);
-                      onSelectPlan(plan.planKey);
-                    }}
-                    className={`relative z-10 w-full py-3.5 sm:py-4 rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer mt-2 whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.02] active:scale-95'
-                        : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
-                    }`}
-                  >
-                    <span>{plan.ctaText}</span>
-                    <ArrowRight size={17} className={isActive ? 'text-black stroke-[2.5]' : 'text-white/80'} />
-                  </button>
+                  {/* Accordion Expanded Content */}
+                  <AnimatePresence initial={false}>
+                    {isExpanded && (
+                      <motion.div
+                        key="expanded-body"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                        className="overflow-hidden relative z-10"
+                      >
+                        <div className="pt-4 mt-4 border-t border-white/10 space-y-4">
+                          {/* One-line tagline */}
+                          <p className="text-[13px] sm:text-sm text-neutral-300 leading-relaxed break-keep">
+                            {plan.tagline}
+                          </p>
+
+                          {/* Core Summary List */}
+                          <div className="rounded-xl bg-black/50 border border-white/10 p-4 space-y-2.5">
+                            <div className="text-[11px] font-bold text-[#22c55e] tracking-wider">
+                              핵심 요약
+                            </div>
+                            <ul className="space-y-2">
+                              {plan.highlights.map((item) => (
+                                <li
+                                  key={item}
+                                  className="flex items-start gap-2.5 text-[13px] sm:text-sm text-white/90 font-medium break-keep leading-snug"
+                                >
+                                  <Check
+                                    size={15}
+                                    className="text-[#22c55e] shrink-0 mt-0.5 stroke-[2.5]"
+                                  />
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          {/* CTA Button (stops card collapse propagation) */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectPlan(plan.planKey);
+                            }}
+                            className={`w-full py-3.5 rounded-xl sm:rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+                              isActive
+                                ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.01] active:scale-95'
+                                : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
+                            }`}
+                          >
+                            <span>{plan.ctaText}</span>
+                            <ArrowRight size={17} className={isActive ? 'text-black stroke-[2.5]' : 'text-white/80'} />
+                          </button>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               );
             })}
           </div>
         </LayoutGroup>
 
-        {/* Footer Notes */}
-        <div className="mt-8 text-center text-xs text-white/35 max-w-xl mx-auto leading-relaxed">
-          * 모든 플랜 금액은 VAT 별도 표기 및 부가세 포함 금액이 병기되어 있으며, 클라이언트의 업종 및 촬영 성격에 따라 맞춤 구성 조율이 가능합니다.
+        {/* Common Footer Notes (2 lines) */}
+        <div className="mt-6 sm:mt-8 text-center text-[11.5px] sm:text-xs text-white/45 max-w-2xl mx-auto leading-relaxed space-y-1 break-keep">
+          <p>• 월 제작 편수와 촬영 일정은 채널 목표에 맞춰 상담 후 맞춤 제안드립니다.</p>
+          <p>• 표기 금액은 VAT 별도이며, 광고 매체비 및 성과보장 기준은 사전 상담 시 투명하게 안내합니다.</p>
         </div>
       </div>
     </section>
@@ -1219,9 +1234,9 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planKey: PlanKey) => 
 };
 
 const CONTACT_PACKAGE_MAP: Record<PlanKey, string> = {
-  A: 'Plan A (롱폼 2 · 숏폼 4)',
-  B: 'Plan B (롱폼 4 · 숏폼 8 · 소액 광고)',
-  C: 'Plan C (롱폼 4 · 숏폼 8 · 성과보장형 광고)',
+  A: 'Plan A (촬영·편집 집중)',
+  B: 'Plan B (맞춤 기획 · 2배 제작 · 초기 광고)',
+  C: 'Plan C (올인원 · 조회수 성과보장형 광고)',
 };
 
 const CONTACT_PACKAGE_OPTIONS = [
