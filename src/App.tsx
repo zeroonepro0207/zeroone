@@ -31,7 +31,8 @@ import {
   RefreshCw,
   MessageCircle,
   ChevronUp,
-  ChevronDown
+  ChevronDown,
+  Clock
 } from 'lucide-react';
 import { SiteSettings, Portfolio, Post } from './types';
 import { db, auth, signInWithGoogle, logout } from './firebase';
@@ -818,9 +819,6 @@ const TrackRecordSection = () => {
                 +
               </span>
             </div>
-            <p className="mt-2.5 text-[11px] sm:text-xs font-medium text-white/40 tracking-wide leading-none">
-              2026년 12월 기준
-            </p>
           </div>
 
           {/* Bottom Row: 3 Production Count Metrics */}
@@ -1187,7 +1185,7 @@ const PRICING_PLANS: PricingPlanData[] = [
       '롱폼·숏폼 편집 제작',
       '채널 세팅 및 정기 업로드',
     ],
-    ctaText: '상담하기',
+    ctaText: '맞춤 제안서 받아보기',
   },
   {
     id: 'plan-b',
@@ -1203,7 +1201,7 @@ const PRICING_PLANS: PricingPlanData[] = [
       '초기 확산 광고 운영',
       '채널 관리 및 데이터 분석',
     ],
-    ctaText: '상담하기',
+    ctaText: '맞춤 제안서 받아보기',
   },
   {
     id: 'plan-c',
@@ -1219,7 +1217,7 @@ const PRICING_PLANS: PricingPlanData[] = [
       '댓글·반응 최적화 운영',
       '월간 성과 리포트 및 피드백',
     ],
-    ctaText: '상담하기',
+    ctaText: '맞춤 제안서 받아보기',
   }
 ];
 
@@ -1401,14 +1399,14 @@ const PricingSection = ({ onSelectPlan }: { onSelectPlan: (planKey: PlanKey) => 
                               e.stopPropagation();
                               onSelectPlan(plan.planKey);
                             }}
-                            className={`w-full py-3.5 rounded-xl sm:rounded-2xl font-bold text-sm md:text-base transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
+                            className={`w-full px-4 py-3.5 rounded-xl sm:rounded-2xl font-bold text-[13px] sm:text-sm md:text-[15px] transition-all duration-300 ease-out flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap ${
                               isActive
                                 ? 'bg-[#22c55e] hover:bg-[#16a34a] text-black font-extrabold shadow-[0_0_25px_rgba(34,197,94,0.45)] hover:shadow-[0_0_35px_rgba(34,197,94,0.65)] hover:scale-[1.01] active:scale-95'
                                 : 'bg-white/10 hover:bg-white/15 text-white border border-white/10 active:scale-95'
                             }`}
                           >
                             <span>{plan.ctaText}</span>
-                            <ArrowRight size={17} className={isActive ? 'text-black stroke-[2.5]' : 'text-white/80'} />
+                            <ArrowRight size={16} className={isActive ? 'text-black stroke-[2.5] shrink-0' : 'text-white/80 shrink-0'} />
                           </button>
                         </div>
                       </motion.div>
@@ -1510,6 +1508,10 @@ const ContactSection = ({
           <h2 className="text-4xl md:text-5xl font-bold leading-tight tracking-tight break-keep">
             프로젝트를 함께<br />시작해볼까요?
           </h2>
+          <div className="mt-5 inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-full bg-zinc-900/70 backdrop-blur-md border border-white/10 text-[11.5px] sm:text-[13px] font-medium text-zinc-200 whitespace-nowrap shadow-[0_6px_20px_rgba(0,0,0,0.35)]">
+            <Clock size={14} className="text-[#22c55e] shrink-0" />
+            <span>영업시간 기준 2시간 이내 담당 PD 직접 회신</span>
+          </div>
         </div>
 
         {/* Right Side: Lead Capture Form */}
@@ -1693,7 +1695,7 @@ const ContactSection = ({
                 type="submit"
                 className="w-full sm:w-auto sm:min-w-[300px] px-8 py-4 rounded-2xl bg-[#22c55e] hover:bg-[#4ade80] text-black font-extrabold text-sm sm:text-base tracking-tight shadow-[0_0_25px_rgba(34,197,94,0.4)] hover:shadow-[0_0_38px_rgba(34,197,94,0.65)] hover:scale-[1.01] active:scale-[0.98] transition-all duration-200 cursor-pointer flex items-center justify-center whitespace-nowrap"
               >
-                무료 상담 및 견적 신청하기 →
+                맞춤 제안서 신청하기
               </button>
             </div>
           </form>
@@ -1805,23 +1807,49 @@ const Footer = ({
 
 const KakaoFloatingButton = () => {
   return (
-    <motion.a
-      href="http://pf.kakao.com/_VeVTX/chat"
-      target="_blank"
-      rel="noopener noreferrer"
-      initial={{ scale: 0, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-      transition={{ type: 'spring', stiffness: 350, damping: 20 }}
-      className="fixed right-6 bottom-6 z-50 flex items-center gap-2 bg-[#FEE500] text-[#191919] px-4 py-3 sm:px-4.5 sm:py-3.5 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.4)] hover:shadow-[0_12px_30px_rgba(254,229,0,0.45)] cursor-pointer group select-none border border-black/5"
-      aria-label="카카오톡 1:1 상담 바로가기"
-    >
-      <MessageCircle size={22} className="fill-[#191919] text-[#191919] flex-shrink-0" />
-      <span className="text-[14px] sm:text-[15px] font-bold tracking-tight whitespace-nowrap text-[#191919]">
-        카톡 상담
-      </span>
-    </motion.a>
+    <div className="fixed right-4 sm:right-6 bottom-5 sm:bottom-6 z-50 flex items-center gap-2 sm:gap-2.5">
+      <motion.a
+        href="http://pf.kakao.com/_VeVTX/chat"
+        target="_blank"
+        rel="noopener noreferrer"
+        initial={{ opacity: 0, x: 8, scale: 0.95 }}
+        animate={{ opacity: 1, x: 0, scale: 1 }}
+        whileHover={{ scale: 1.03 }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.15 }}
+        className="relative flex items-center gap-1.5 sm:gap-2 bg-white text-neutral-900 px-2.5 sm:px-3.5 py-2 rounded-full border border-black/10 shadow-[0_8px_24px_rgba(0,0,0,0.35)] hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)] cursor-pointer select-none whitespace-nowrap"
+        aria-label="365일 언제든 빠른 답변 - 카카오톡 상담 바로가기"
+      >
+        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+        </span>
+        <span className="text-[11px] sm:text-xs font-bold tracking-tight leading-none">
+          365일 · 언제든 빠른 답변
+        </span>
+        <span
+          aria-hidden="true"
+          className="absolute -right-1 top-1/2 -translate-y-1/2 w-2 h-2 bg-white rotate-45 border-t border-r border-black/10"
+        />
+      </motion.a>
+      <motion.a
+        href="http://pf.kakao.com/_VeVTX/chat"
+        target="_blank"
+        rel="noopener noreferrer"
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        whileHover={{ scale: 1.05 }}
+        whileTap={{ scale: 0.95 }}
+        transition={{ type: 'spring', stiffness: 350, damping: 20 }}
+        className="flex items-center gap-2 bg-[#FEE500] text-[#191919] px-3.5 sm:px-4.5 py-2.5 sm:py-3.5 rounded-full shadow-[0_10px_25px_rgba(0,0,0,0.4)] hover:shadow-[0_12px_30px_rgba(254,229,0,0.45)] cursor-pointer group select-none border border-black/5 shrink-0"
+        aria-label="카카오톡 1:1 상담 바로가기"
+      >
+        <MessageCircle size={20} className="sm:w-[22px] sm:h-[22px] fill-[#191919] text-[#191919] flex-shrink-0" />
+        <span className="text-[13.5px] sm:text-[15px] font-bold tracking-tight whitespace-nowrap text-[#191919]">
+          카톡 상담
+        </span>
+      </motion.a>
+    </div>
   );
 };
 
