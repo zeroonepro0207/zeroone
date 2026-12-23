@@ -518,11 +518,168 @@ const SUB_TRACK_METRICS: SubMetric[] = [
   { id: 'lecture', target: 40, suffix: '편', hasPlus: false, label: '온라인 강의 제작 편수' },
 ];
 
-const INITIAL_VIEW_TARGET = 6000000;
+const INITIAL_VIEW_TARGET = 9152605;
+const ODOMETER_REEL = Array.from({ length: 20 }, (_, i) => i % 10);
+const ODOMETER_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+const OdometerDigit: React.FC<{
+  digit: number;
+  hasEntered: boolean;
+  isLiveMode: boolean;
+  reelIndex: number;
+  prefersReducedMotion: boolean;
+}> = ({ digit, hasEntered, isLiveMode, reelIndex, prefersReducedMotion }) => {
+  const [animState, setAnimState] = useState<{
+    current: number;
+    prev: number | null;
+    version: number;
+  }>({ current: digit, prev: null, version: 0 });
+  const initialDigitRef = useRef(digit);
+
+  useEffect(() => {
+    if (!isLiveMode) return;
+    setAnimState((state) => {
+      if (state.current === digit) return state;
+      return {
+        current: digit,
+        prev: state.current,
+        version: state.version + 1,
+      };
+    });
+  }, [digit, isLiveMode]);
+
+  useEffect(() => {
+    if (animState.prev === null) return;
+    const clearId = window.setTimeout(() => {
+      setAnimState((state) =>
+        state.version === animState.version ? { ...state, prev: null } : state
+      );
+    }, 600);
+    return () => clearTimeout(clearId);
+  }, [animState.prev, animState.version]);
+
+  if (prefersReducedMotion) {
+    return (
+      <span className="relative inline-block overflow-hidden h-[1.08em] leading-none text-center tabular-nums">
+        <span aria-hidden="true" className="invisible block h-full leading-none">
+          8
+        </span>
+        <span className="absolute inset-0 flex items-center justify-center leading-none">
+          {digit}
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="relative inline-block overflow-hidden h-[1.08em] leading-none text-center tabular-nums">
+      {/* Spacer locks slot width to true tabular-nums digit width */}
+      <span aria-hidden="true" className="invisible block h-full leading-none">
+        8
+      </span>
+
+      {!isLiveMode ? (
+        <motion.span
+          aria-hidden="true"
+          className="absolute inset-0 flex flex-col h-full w-full will-change-transform"
+          initial={{ y: '0%' }}
+          animate={{ y: hasEntered ? `-${(10 + initialDigitRef.current) * 100}%` : '0%' }}
+          transition={{
+            duration: 1.15 + reelIndex * 0.07,
+            delay: reelIndex * 0.09,
+            ease: ODOMETER_EASE,
+          }}
+        >
+          {ODOMETER_REEL.map((num, idx) => (
+            <span
+              key={idx}
+              className="h-full w-full shrink-0 flex items-center justify-center leading-none"
+            >
+              {num}
+            </span>
+          ))}
+        </motion.span>
+      ) : (
+        <>
+          {animState.prev !== null && (
+            <motion.span
+              key={`out-${animState.version}`}
+              aria-hidden="true"
+              className="absolute inset-0 flex items-center justify-center leading-none will-change-transform"
+              initial={{ y: '0%' }}
+              animate={{ y: '-100%' }}
+              transition={{ duration: 0.52, ease: ODOMETER_EASE }}
+            >
+              {animState.prev}
+            </motion.span>
+          )}
+          <motion.span
+            key={`in-${animState.version}`}
+            aria-hidden="true"
+            className="absolute inset-0 flex items-center justify-center leading-none will-change-transform"
+            initial={{ y: animState.prev !== null ? '100%' : '0%' }}
+            animate={{ y: '0%' }}
+            transition={{ duration: 0.52, ease: ODOMETER_EASE }}
+          >
+            {animState.current}
+          </motion.span>
+        </>
+      )}
+    </span>
+  );
+};
+
+const OdometerNumber: React.FC<{
+  value: number;
+  hasEntered: boolean;
+  isLiveMode: boolean;
+  prefersReducedMotion: boolean;
+}> = ({ value, hasEntered, isLiveMode, prefersReducedMotion }) => {
+  const formatted = value.toLocaleString('ko-KR');
+  const chars = formatted.split('');
+  let digitOrder = 0;
+
+  return (
+    <span
+      className="inline-flex items-center justify-center tabular-nums leading-none"
+      aria-label={`${formatted}+`}
+    >
+      {chars.map((char, idx) => {
+        const placeKey = `place-${chars.length - 1 - idx}`;
+        if (char >= '0' && char <= '9') {
+          const currentReelIndex = digitOrder;
+          digitOrder += 1;
+          return (
+            <OdometerDigit
+              key={placeKey}
+              digit={Number(char)}
+              hasEntered={hasEntered}
+              isLiveMode={isLiveMode}
+              reelIndex={currentReelIndex}
+              prefersReducedMotion={prefersReducedMotion}
+            />
+          );
+        }
+        return (
+          <span
+            key={`sep-${chars.length - 1 - idx}`}
+            aria-hidden="true"
+            className="inline-flex items-center justify-center h-[1.08em] leading-none"
+          >
+            {char}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
 
 const TrackRecordSection = () => {
   const sectionRef = useRef<HTMLElement>(null);
-  const [viewCount, setViewCount] = useState<number>(0);
+  const [viewCount, setViewCount] = useState<number>(INITIAL_VIEW_TARGET);
+  const [hasEntered, setHasEntered] = useState<boolean>(false);
+  const [isLiveMode, setIsLiveMode] = useState<boolean>(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
   const [subCounts, setSubCounts] = useState<number[]>(() => SUB_TRACK_METRICS.map(() => 0));
   const hasAnimatedRef = useRef(false);
 
@@ -530,49 +687,73 @@ const TrackRecordSection = () => {
     const el = sectionRef.current;
     if (!el || hasAnimatedRef.current) return;
 
-    const prefersReducedMotion =
+    const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setPrefersReducedMotion(reducedMotion);
 
     let frameId = 0;
-    let intervalId: number | undefined;
+    let enterFrameId = 0;
+    let liveStartTimeoutId: number | undefined;
+    let upCountTimeoutId: number | undefined;
+    let isCancelled = false;
 
-    const startLiveUpCount = () => {
-      if (intervalId !== undefined) return;
-      intervalId = window.setInterval(() => {
-        setViewCount((prev) => prev + 1);
-      }, 1000);
+    const scheduleNextUpCount = () => {
+      if (isCancelled) return;
+      const delay = 1500 + Math.floor(Math.random() * 2001); // 1.5s ~ 3.5s
+      upCountTimeoutId = window.setTimeout(() => {
+        if (isCancelled) return;
+        const increment = 1 + Math.floor(Math.random() * 4); // +1 ~ +4
+        setViewCount((prev) => prev + increment);
+        scheduleNextUpCount();
+      }, delay);
     };
 
     const startCountUp = () => {
       if (hasAnimatedRef.current) return;
       hasAnimatedRef.current = true;
 
-      if (prefersReducedMotion) {
-        setViewCount(INITIAL_VIEW_TARGET);
+      if (reducedMotion) {
+        setHasEntered(true);
+        setIsLiveMode(true);
         setSubCounts(SUB_TRACK_METRICS.map((m) => m.target));
-        startLiveUpCount();
+        scheduleNextUpCount();
         return;
       }
+
+      // Ensure initial 0% reel position paints before triggering roll-up
+      enterFrameId = requestAnimationFrame(() => {
+        if (!isCancelled) {
+          setHasEntered(true);
+        }
+      });
+
+      // Hand off to live per-digit upward roll right after last reel settles
+      const initialDigitCount = INITIAL_VIEW_TARGET.toString().length;
+      const lastIndex = Math.max(0, initialDigitCount - 1);
+      const settleMs = Math.round((lastIndex * 0.09 + 1.15 + lastIndex * 0.07) * 1000) + 90;
+      liveStartTimeoutId = window.setTimeout(() => {
+        if (isCancelled) return;
+        setIsLiveMode(true);
+        scheduleNextUpCount();
+      }, settleMs);
 
       const duration = 1500;
       const startTime = performance.now();
 
       const tick = (now: number) => {
+        if (isCancelled) return;
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / duration, 1);
         const eased = 1 - Math.pow(1 - progress, 3);
 
-        setViewCount(Math.round(INITIAL_VIEW_TARGET * eased));
         setSubCounts(SUB_TRACK_METRICS.map((m) => Math.round(m.target * eased)));
 
         if (progress < 1) {
           frameId = requestAnimationFrame(tick);
         } else {
-          setViewCount(INITIAL_VIEW_TARGET);
           setSubCounts(SUB_TRACK_METRICS.map((m) => m.target));
-          startLiveUpCount();
         }
       };
 
@@ -595,9 +776,12 @@ const TrackRecordSection = () => {
     observer.observe(el);
 
     return () => {
+      isCancelled = true;
       observer.disconnect();
       if (frameId) cancelAnimationFrame(frameId);
-      if (intervalId !== undefined) clearInterval(intervalId);
+      if (enterFrameId) cancelAnimationFrame(enterFrameId);
+      if (liveStartTimeoutId !== undefined) clearTimeout(liveStartTimeoutId);
+      if (upCountTimeoutId !== undefined) clearTimeout(upCountTimeoutId);
     };
   }, []);
 
@@ -609,9 +793,9 @@ const TrackRecordSection = () => {
     >
       <div className="max-w-7xl mx-auto">
         <div className="bg-zinc-900/60 backdrop-blur-md border border-white/10 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.45)] overflow-hidden">
-          {/* Top Row: Hero Cumulative Views (6,000,000+ live up-counting) */}
+          {/* Top Row: Hero Cumulative Views (9,152,605+ odometer rolling up-count) */}
           <div className="py-7 sm:py-9 px-4 sm:px-6 flex flex-col items-center justify-center text-center border-b border-white/10 bg-gradient-to-b from-[#22c55e]/[0.06] to-transparent">
-            <div className="flex items-center justify-center gap-2 mb-2.5">
+            <div className="flex items-center justify-center gap-2 mb-3">
               <span
                 aria-hidden="true"
                 className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse shadow-[0_0_10px_#22c55e]"
@@ -620,10 +804,23 @@ const TrackRecordSection = () => {
                 누적 조회수
               </span>
             </div>
-            <div className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight tabular-nums whitespace-nowrap leading-none flex items-baseline justify-center">
-              <span>{viewCount.toLocaleString('ko-KR')}</span>
-              <span className="text-[#22c55e] font-black ml-1 drop-shadow-[0_0_18px_rgba(34,197,94,0.6)]">+</span>
+            <div className="text-4xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight tabular-nums whitespace-nowrap leading-none flex items-center justify-center">
+              <OdometerNumber
+                value={viewCount}
+                hasEntered={hasEntered}
+                isLiveMode={isLiveMode}
+                prefersReducedMotion={prefersReducedMotion}
+              />
+              <span
+                aria-hidden="true"
+                className="text-[#22c55e] font-black ml-1 h-[1.08em] inline-flex items-center leading-none drop-shadow-[0_0_18px_rgba(34,197,94,0.6)] shrink-0"
+              >
+                +
+              </span>
             </div>
+            <p className="mt-2.5 text-[11px] sm:text-xs font-medium text-white/40 tracking-wide leading-none">
+              2026년 12월 기준
+            </p>
           </div>
 
           {/* Bottom Row: 3 Production Count Metrics */}
